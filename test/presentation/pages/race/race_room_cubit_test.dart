@@ -78,6 +78,20 @@ void main() {
       expect((cubit.state.phase, cubit.state.code), (RaceRoomPhase.open, 'ABCDE'));
     });
 
+    test('the presence follows the repository', () async {
+      repository.isPresent = false;
+      await open(_room());
+      expect(cubit.state.isPresent, isFalse);
+
+      repository.emitPresence(true);
+      await _settle();
+      expect(cubit.state.isPresent, isTrue);
+
+      repository.emitPresence(false);
+      await _settle();
+      expect(cubit.state.isPresent, isFalse);
+    });
+
     test('a refused entry fails with its reason', () async {
       repository.nextFailure = RaceRoomFailure.full;
       await cubit.enter(profile: _profile, code: 'ABCDE');

@@ -51,6 +51,10 @@ abstract class RaceRoomRepository {
   /// Null once the room is gone.
   Stream<RaceRoom?> watchRoom(final String code);
 
+  /// Starts with the current value. False after a lost connection or a trip to the background until the server has
+  /// the player back: till then the room may show what the device kept, not what the server has.
+  Stream<bool> watchPresence();
+
   Future<void> setReady(final String code, {required final bool ready, required final int round});
 
   /// Host only.

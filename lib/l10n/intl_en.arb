@@ -95,7 +95,7 @@
   "helpMoreTitle": "History and settings",
   "helpPointsBody": "Each day gives 10–20 points by its difficulty, plus a point for each extra solution, up to 10.",
   "helpPointsTitle": "Week, month, year",
-  "helpRaceConnectionBody": "You can return to a race in progress. Offline for longer than {seconds} s, you are out.",
+  "helpRaceConnectionBody": "You can come back to a race in progress; the clock keeps running. Away for over {seconds} s when the race ends, you are out.",
   "helpRaceConnectionTitle": "Connection",
   "helpRaceFinishBody": "The fastest wins. A race lasts at most {minutes} min.",
   "helpRaceFinishTitle": "Finish",

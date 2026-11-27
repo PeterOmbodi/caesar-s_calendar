@@ -12,7 +12,7 @@ import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/race/race_room_mapper.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +41,9 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
   bool _isListeningToServer = false;
   final StreamController<bool> _connectionChanges = StreamController<bool>.broadcast();
   bool _isConnected = false;
+  final StreamController<bool> _presenceChanges = StreamController<bool>.broadcast();
+  bool _isPresent = false;
+  AppLifecycleListener? _lifecycleListener;
   Future<void>? _leaving;
 
   // The server forgets onDisconnect handlers once they fire, so they are set again after every reconnect.
@@ -161,6 +164,12 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
           ),
         ),
       );
+
+  @override
+  Stream<bool> watchPresence() async* {
+    yield _isPresent;
+    yield* _presenceChanges.stream;
+  }
 
   @override
   Future<void> setReady(final String code, {required final bool ready, required final int round}) => _guard(
@@ -384,6 +393,8 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
       return;
     }
     _isListeningToServer = true;
+    // A locked phone may not notice the lost connection before the race screen wakes up.
+    _lifecycleListener ??= AppLifecycleListener(onStateChange: _onLifecycleChanged);
     _database.ref('.info/serverTimeOffset').onValue.listen((final event) {
       final offset = event.snapshot.value;
       if (offset is num) {
@@ -399,13 +410,31 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
       _connectionChanges.add(isConnected);
       if (isConnected) {
         unawaited(_restorePresence());
+      } else {
+        _setPresent(false);
       }
     });
+  }
+
+  void _onLifecycleChanged(final AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      _setPresent(false);
+    } else if (state == AppLifecycleState.resumed && _isConnected) {
+      unawaited(_restorePresence());
+    }
+  }
+
+  void _setPresent(final bool isPresent) {
+    if (isPresent != _isPresent) {
+      _isPresent = isPresent;
+      _presenceChanges.add(isPresent);
+    }
   }
 
   Future<void> _disconnect() async {
     _presenceCode = null;
     _isConnected = false;
+    _setPresent(false);
     try {
       await _database.goOffline();
     } on Exception {
@@ -418,6 +447,7 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
     _isHost = isHost;
     _inLobby = inLobby;
     await _registerDisconnect();
+    _setPresent(true);
   }
 
   Future<void> _registerDisconnect() async {
@@ -484,6 +514,8 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
         if (isOut) 'outAt': lastSeen + RaceRules.reconnectTime.inMilliseconds,
       }),
     );
+    // The room was read from the server just now and the write went through.
+    _setPresent(true);
   }
 
   Future<T> _guard<T>(final Future<T> operation, {final RaceRoomFailure? denied}) async {

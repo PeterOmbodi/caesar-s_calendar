@@ -20,12 +20,21 @@ class FakeRaceRoomRepository implements RaceRoomRepository {
   ({RaceRoomPuzzle puzzle, DateTime startAt})? started;
 
   final StreamController<RaceRoom?> _rooms = StreamController<RaceRoom?>.broadcast();
+  final StreamController<bool> _presence = StreamController<bool>.broadcast();
+
+  /// The first value [watchPresence] gives.
+  bool isPresent = true;
 
   void emit(final RaceRoom? room) => _rooms.add(room);
 
+  void emitPresence(final bool isPresent) => _presence.add(isPresent);
+
   void emitError(final Object error) => _rooms.addError(error);
 
-  Future<void> dispose() => _rooms.close();
+  Future<void> dispose() async {
+    await _rooms.close();
+    await _presence.close();
+  }
 
   void _record(final String call) {
     calls.add(call);
@@ -53,6 +62,12 @@ class FakeRaceRoomRepository implements RaceRoomRepository {
 
   @override
   Stream<RaceRoom?> watchRoom(final String code) => _rooms.stream;
+
+  @override
+  Stream<bool> watchPresence() async* {
+    yield isPresent;
+    yield* _presence.stream;
+  }
 
   @override
   Future<void> setReady(final String code, {required final bool ready, required final int round}) async =>

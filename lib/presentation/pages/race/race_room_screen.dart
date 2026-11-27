@@ -102,6 +102,7 @@ class _RaceRoomScreenState extends State<RaceRoomScreen> {
             startAtMs: startAt,
             date: DateTime(RacePuzzle.year, puzzle.month, puzzle.day),
             solverLevel: widget.solverLevel,
+            isPresent: state.isPresent,
           );
         }
         return RaceScaffold(
