@@ -59,6 +59,22 @@ class RaceRoom {
 
   RacePlayer? player(final String uid) => players.firstWhereOrNull((final p) => p.uid == uid);
 
+  /// The room with [replacement] in place of the player with the same uid.
+  RaceRoom withPlayer(final RacePlayer replacement) => RaceRoom(
+    code: code,
+    hostUid: hostUid,
+    status: status,
+    maxPlayers: maxPlayers,
+    graceSec: graceSec,
+    hints: hints,
+    round: round,
+    players: [for (final p in players) p.uid == replacement.uid ? replacement : p],
+    puzzle: puzzle,
+    startAt: startAt,
+    firstFinishAt: firstFinishAt,
+    createdAt: createdAt,
+  );
+
   bool get isFull => players.length >= maxPlayers;
 
   /// Shared by every client of the room: it draws the date and the pause of the start lights.

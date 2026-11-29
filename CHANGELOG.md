@@ -1,5 +1,8 @@
 ## 1.14.6+54
 - keep the name shared on the first Apple sign-in; without a name, the account shows its ranking nickname instead of a question mark
+- a race goes on when the opponent drops out or gives up
+- coming back to a race no longer changes its result
+- laurels only in the race result; a checkered flag for finishers in the standings
 
 ## 1.14.5+53
 - fix Google sign-in on Android release builds

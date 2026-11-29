@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:caesar_puzzle/application/race/race_board.dart';
 import 'package:caesar_puzzle/application/race/race_player.dart';
 import 'package:caesar_puzzle/application/race/race_room.dart';
+import 'package:caesar_puzzle/application/race/solver_level.dart';
 import 'package:collection/collection.dart';
 
 abstract final class RaceRules {
@@ -81,12 +82,8 @@ abstract final class RaceRules {
     if (endsAt != null && nowMs >= endsAt) {
       return true;
     }
-    final inRace = room.players.where((final p) => p.hasFinished || isRacing(p, nowMs: nowMs)).toList();
-    // The last one left in the race wins without having to solve.
-    if (room.players.length > 1 && inRace.length <= 1) {
-      return true;
-    }
-    return inRace.every((final p) => p.hasFinished);
+    // An opponent who left does not end the race for the one still solving; the bot is never waited for.
+    return !room.players.any((final p) => p.uid != solverPlayerUid && isRacing(p, nowMs: nowMs));
   }
 
   /// The earliest moment the race was over; what players do after it, like leaving, must not change the result.
@@ -112,13 +109,14 @@ abstract final class RaceRules {
     return nowMs;
   }
 
-  /// Away long enough to be out, and out while the race was still on. A player who left after the end and comes
-  /// back is not, so that coming back does not change a result already decided.
+  /// Away long enough to be out, and the race ended while away. One back before the end races on; one who left
+  /// after the end is not out either, so that coming back does not change a result already decided.
   static bool wentOutDuringRace(final RaceRoom room, final RacePlayer player, {required final int nowMs}) {
     final lastSeen = player.lastSeen;
     return room.status == RaceRoomStatus.playing &&
         lastSeen != null &&
         isOut(player, nowMs: nowMs) &&
+        isOver(room, nowMs: nowMs) &&
         overAtMs(room, nowMs: nowMs) > lastSeen;
   }
 

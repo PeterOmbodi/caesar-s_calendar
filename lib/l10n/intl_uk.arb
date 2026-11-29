@@ -95,7 +95,7 @@
   "helpMoreTitle": "Історія і налаштування",
   "helpPointsBody": "Кожен день дає 10–20 очок залежно від складності плюс очко за кожен додатковий розв'язок, до 10.",
   "helpPointsTitle": "Тиждень, місяць, рік",
-  "helpRaceConnectionBody": "До гонки можна повернутися. Хто поза мережею довше {seconds} с, вибуває.",
+  "helpRaceConnectionBody": "До гонки можна повернутися, час не зупиняється. Хто наприкінці гонки поза мережею довше {seconds} с, вибуває.",
   "helpRaceConnectionTitle": "Зв’язок",
   "helpRaceFinishBody": "Перемагає найшвидший. Гонка триває не довше {minutes} хв.",
   "helpRaceFinishTitle": "Фініш",

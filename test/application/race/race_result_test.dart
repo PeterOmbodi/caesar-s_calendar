@@ -24,23 +24,24 @@ RacePlayer _player(
   gaveUp: gaveUp,
 );
 
-List<(String, RaceOutcome, int?, int?)> _result(final List<RacePlayer> players, {final int nowMs = _startAt}) => [
-  for (final s in RaceResult.of(
-    RaceRoom(
-      code: 'K7M4P',
-      hostUid: 'a',
-      status: RaceRoomStatus.playing,
-      maxPlayers: 2,
-      graceSec: 60,
-      hints: 0,
-      round: 1,
-      players: players,
-      startAt: _startAt,
-    ),
-    nowMs: nowMs,
-  ))
-    (s.player.uid, s.outcome, s.place, s.gapMs),
+RaceRoom _room(final List<RacePlayer> players) => RaceRoom(
+  code: 'K7M4P',
+  hostUid: 'a',
+  status: RaceRoomStatus.playing,
+  maxPlayers: 2,
+  graceSec: 60,
+  hints: 0,
+  round: 1,
+  players: players,
+  startAt: _startAt,
+);
+
+List<(String, RaceOutcome, int?, int?)> _rows(final List<RaceStanding> standings) => [
+  for (final s in standings) (s.player.uid, s.outcome, s.place, s.gapMs),
 ];
+
+List<(String, RaceOutcome, int?, int?)> _result(final List<RacePlayer> players, {final int nowMs = _startAt}) =>
+    _rows(RaceResult.of(_room(players), nowMs: nowMs));
 
 void main() {
   test('the faster finisher wins, the other is behind by the difference', () {
@@ -71,18 +72,49 @@ void main() {
     ]);
   });
 
-  test("the opponent's giving up wins the race without a solve", () {
+  test("after the opponent's giving up the race goes on", () {
     expect(_result([_player('a'), _player('b', gaveUp: true)]), [
-      ('a', RaceOutcome.notFinished, 1, null),
+      ('a', RaceOutcome.racing, null, null),
       ('b', RaceOutcome.gaveUp, null, null),
     ]);
   });
 
-  test('an opponent offline for too long is out', () {
+  test("after the opponent's giving up a solve wins with its time", () {
+    expect(_result([_player('a', durationMs: 200000), _player('b', gaveUp: true)], nowMs: _startAt + 200000), [
+      ('a', RaceOutcome.finished, 1, 0),
+      ('b', RaceOutcome.gaveUp, null, null),
+    ]);
+  });
+
+  test('an opponent offline for too long is out, the race goes on', () {
     final players = [_player('a'), _player('b', online: false, lastSeen: _startAt)];
     expect(_result(players, nowMs: _startAt + 30000), [
+      ('a', RaceOutcome.racing, null, null),
+      ('b', RaceOutcome.out, null, null),
+    ]);
+  });
+
+  test('with the opponent out, a solve wins with its time', () {
+    final players = [_player('a', durationMs: 200000), _player('b', online: false, lastSeen: _startAt)];
+    expect(_result(players, nowMs: _startAt + 200000), [
+      ('a', RaceOutcome.finished, 1, 0),
+      ('b', RaceOutcome.out, null, null),
+    ]);
+  });
+
+  test('with the opponent out, the one still solving wins at the time limit', () {
+    final players = [_player('a'), _player('b', online: false, lastSeen: _startAt)];
+    expect(_result(players, nowMs: _startAt + 10 * 60 * 1000), [
       ('a', RaceOutcome.notFinished, 1, null),
       ('b', RaceOutcome.out, null, null),
+    ]);
+  });
+
+  test('a solve within the time to finish counts when it arrives after the end', () {
+    final players = [_player('a', durationMs: 100000), _player('b', durationMs: 159000)];
+    expect(_result(players, nowMs: _startAt + 160200), [
+      ('a', RaceOutcome.finished, 1, 0),
+      ('b', RaceOutcome.finished, 2, 59000),
     ]);
   });
 
@@ -97,7 +129,7 @@ void main() {
       ]);
     });
 
-    test("the loser's coming back does not take away the win", () {
+    test("the loser's coming back after the end does not take away the win", () {
       final players = [
         RacePlayer(
           uid: 'a',
@@ -107,31 +139,32 @@ void main() {
           lastSeen: _startAt + 10000,
           outAt: _startAt + 40000,
         ),
-        _player('b', online: false, lastSeen: _startAt + 100000),
+        _player('b', durationMs: 100000),
       ];
       expect(_result(players, nowMs: _startAt + 200000), [
-        ('b', RaceOutcome.notFinished, 1, null),
+        ('b', RaceOutcome.finished, 1, 0),
         ('a', RaceOutcome.out, null, null),
       ]);
     });
 
-    test('giving up after the opponent dropped out is too late to lose', () {
+    test('giving up after the opponent dropped out ends the race with nobody winning', () {
       final players = [
         RacePlayer(uid: 'a', nickname: 'a', colorIndex: 0, joinedAt: 0, gaveUp: true, gaveUpAt: _startAt + 300000),
         _player('b', online: false, lastSeen: _startAt + 100000),
       ];
       expect(_result(players, nowMs: _startAt + 400000), [
-        ('a', RaceOutcome.notFinished, 1, null),
+        ('a', RaceOutcome.gaveUp, null, null),
         ('b', RaceOutcome.out, null, null),
       ]);
     });
 
-    test('the one left in the race keeps the win after leaving too', () {
+    test('the one left in the race keeps the win after leaving at the time limit', () {
+      const limit = _startAt + 10 * 60 * 1000;
       final players = [
-        _player('a', online: false, lastSeen: _startAt + 100000),
+        _player('a', online: false, lastSeen: limit + 1000),
         _player('b', online: false, lastSeen: _startAt + 10000),
       ];
-      expect(_result(players, nowMs: _startAt + 200000), [
+      expect(_result(players, nowMs: limit + 100000), [
         ('a', RaceOutcome.notFinished, 1, null),
         ('b', RaceOutcome.out, null, null),
       ]);

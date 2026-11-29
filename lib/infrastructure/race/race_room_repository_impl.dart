@@ -28,6 +28,7 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
   static const _deviceIdKey = 'raceDeviceId';
   static const _deviceIdLength = 16;
   static const _deviceIdChars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  static const _resultFields = ['durationMs', 'finishedAt', 'gaveUp', 'gaveUpAt', 'outAt', 'board'];
 
   final FirebaseDatabase _database;
   final AuthService _auth;
@@ -469,21 +470,36 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
   }
 
   Future<void> _comeBack(final String code, final String uid, final RaceRoom? room) async {
-    final me = room?.player(uid);
-    // The others already count a player away this long as out; coming back must not reopen the race for them.
-    final lastSeen = me?.lastSeen;
-    final isOut =
-        room != null &&
-        me != null &&
-        lastSeen != null &&
-        RaceRules.wentOutDuringRace(room, me, nowMs: serverNow().millisecondsSinceEpoch);
-    await _guard(
-      _player(code, uid).update({
-        'online': true,
-        'device': _requireDeviceId(),
-        if (isOut) 'outAt': lastSeen + RaceRules.reconnectTime.inMilliseconds,
-      }),
+    final device = _requireDeviceId();
+    final player = _player(code, uid);
+    // The others already count a player away this long as out; coming back must not reopen the race for them. The
+    // transaction decides on the server's record: a read can come from the local copy, where the player never left.
+    final result = await _guard(
+      player.runTransaction((final value) {
+        if (value is! Map) {
+          return Transaction.success(value);
+        }
+        final data = {for (final MapEntry(key: k, value: v) in value.entries) '$k': v};
+        // Such fields only pass the rules when just written, and with any of them the player cannot be out anyway.
+        if (room == null || _resultFields.any((final field) => data[field] != null)) {
+          return Transaction.abort();
+        }
+        final me = RaceRoomMapper.playerFromValue(uid, data, round: room.round);
+        final lastSeen = me.lastSeen;
+        final isOut =
+            lastSeen != null &&
+            RaceRules.wentOutDuringRace(room.withPlayer(me), me, nowMs: serverNow().millisecondsSinceEpoch);
+        return Transaction.success({
+          ...data,
+          'online': true,
+          'device': device,
+          if (isOut) 'outAt': lastSeen + RaceRules.reconnectTime.inMilliseconds,
+        });
+      }, applyLocally: false),
     );
+    if (!result.committed) {
+      await _guard(player.update({'online': true, 'device': device}));
+    }
   }
 
   Future<T> _guard<T>(final Future<T> operation, {final RaceRoomFailure? denied}) async {

@@ -2,6 +2,7 @@ import 'package:caesar_puzzle/application/race/race_board.dart';
 import 'package:caesar_puzzle/application/race/race_player.dart';
 import 'package:caesar_puzzle/application/race/race_room.dart';
 import 'package:caesar_puzzle/application/race/race_rules.dart';
+import 'package:caesar_puzzle/application/race/solver_level.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _startAt = 1000000;
@@ -88,8 +89,13 @@ void main() {
     expect(RaceRules.isOver(room, nowMs: _startAt + 100000), isTrue);
   });
 
-  test("the opponent's giving up ends the race at once", () {
+  test("the opponent's giving up leaves the race to the one still solving", () {
     final room = _room([_player('a'), _player('b', gaveUp: true)]);
+    expect(RaceRules.isOver(room, nowMs: _startAt + 1000), isFalse);
+  });
+
+  test('giving up to the bot ends the race at once', () {
+    final room = _room([_player('a', gaveUp: true), _player(solverPlayerUid)]);
     expect(RaceRules.isOver(room, nowMs: _startAt + 1000), isTrue);
   });
 
@@ -122,10 +128,13 @@ void main() {
       expect(RaceRules.isOut(offline, nowMs: _startAt + 40000), isTrue);
     });
 
-    test('an opponent who stays offline loses the race', () {
-      final room = _room([_player('a'), offline]);
-      expect(RaceRules.isOver(room, nowMs: _startAt + 39999), isFalse);
-      expect(RaceRules.isOver(room, nowMs: _startAt + 40000), isTrue);
+    test('an opponent who stays offline does not end the race for the one still solving', () {
+      expect(RaceRules.isOver(_room([_player('a'), offline]), nowMs: _startAt + 40000), isFalse);
+    });
+
+    test('with the opponent out, the race ends at the solve', () {
+      final room = _room([_player('a', durationMs: 50000), offline]);
+      expect(RaceRules.isOver(room, nowMs: _startAt + 50000), isTrue);
     });
 
     test('a finisher is never out', () {
@@ -166,9 +175,15 @@ void main() {
   group('went out during the race', () {
     const limit = _startAt + 10 * 60 * 1000;
 
-    test('away mid-race for longer than the time to come back', () {
+    test('away for longer than the time to come back while the opponent still solves', () {
       final away = _player('b', online: false, lastSeen: _startAt + 10000);
-      expect(RaceRules.wentOutDuringRace(_room([_player('a'), away]), away, nowMs: _startAt + 60000), isTrue);
+      expect(RaceRules.wentOutDuringRace(_room([_player('a'), away]), away, nowMs: _startAt + 60000), isFalse);
+    });
+
+    test('away when the opponent solved', () {
+      final away = _player('b', online: false, lastSeen: _startAt + 10000);
+      final room = _room([_player('a', durationMs: 50000), away]);
+      expect(RaceRules.wentOutDuringRace(room, away, nowMs: _startAt + 60000), isTrue);
     });
 
     test('left after the time limit and came back later', () {
