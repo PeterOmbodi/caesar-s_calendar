@@ -8,7 +8,6 @@ import 'package:caesar_puzzle/presentation/pages/race/widgets/race_grace_countdo
 import 'package:caesar_puzzle/presentation/pages/race/widgets/race_player_avatar.dart';
 import 'package:caesar_puzzle/presentation/theme/chrome_theme.dart';
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
-import 'package:caesar_puzzle/presentation/widgets/laurel_wreath.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Everyone in the race, like the timing tower of a race broadcast.
@@ -47,7 +46,6 @@ class RaceStandings extends StatelessWidget {
     final chrome = ChromeTheme.of(context);
     final colors = GameColors.of(context);
     final standings = RaceRules.standings(players, nowMs: now().millisecondsSinceEpoch);
-    final firstTime = standings.firstOrNull?.durationMs;
     // Information, like the race clock, so the same flat glass; the toolbar's Liquid Glass is for controls.
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -72,19 +70,13 @@ class RaceStandings extends StatelessWidget {
                 player: player,
                 name: isShort ? shortNames[index] : player.nickname,
                 isMe: player.uid == myUid,
-                isFirst: firstTime != null && player.durationMs == firstTime,
                 isStarted: isStarted,
                 totalPieces: totalPieces,
                 graceEndsAtMs: player.hasFinished ? graceEndsAtMs : null,
                 now: now,
                 solverLevel: solverLevel,
               );
-              return isWide
-                  ? _WideStandingsItem(
-                      item: item,
-                      avatarSlot: isShort ? _StandingsAvatar.shortSlot : _StandingsAvatar.fullSlot,
-                    )
-                  : _StandingsItem(item: item);
+              return isWide ? _WideStandingsItem(item: item) : _StandingsItem(item: item);
             },
           );
         },
@@ -98,7 +90,6 @@ class _StandingsData {
     required this.player,
     required this.name,
     required this.isMe,
-    required this.isFirst,
     required this.isStarted,
     required this.totalPieces,
     required this.graceEndsAtMs,
@@ -109,7 +100,6 @@ class _StandingsData {
   final RacePlayer player;
   final String name;
   final bool isMe;
-  final bool isFirst;
   final bool isStarted;
   final int totalPieces;
   final int? graceEndsAtMs;
@@ -155,14 +145,13 @@ class _StandingsItem extends StatelessWidget {
             spacing: 4,
             children: [
               _StandingsAvatar(item: item),
-              if (!item.isFirst)
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: _StandingsMark(item: item),
-                  ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _StandingsMark(item: item),
                 ),
+              ),
             ],
           ),
           if (duration != null)
@@ -183,10 +172,9 @@ class _StandingsItem extends StatelessWidget {
 }
 
 class _WideStandingsItem extends StatelessWidget {
-  const _WideStandingsItem({required this.item, required this.avatarSlot});
+  const _WideStandingsItem({required this.item});
 
   final _StandingsData item;
-  final double avatarSlot;
 
   @override
   Widget build(final BuildContext context) {
@@ -199,7 +187,7 @@ class _WideStandingsItem extends StatelessWidget {
       child: Row(
         spacing: 8,
         children: [
-          _StandingsAvatar(item: item, slot: avatarSlot),
+          _StandingsAvatar(item: item),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,24 +239,16 @@ class _WideStandingsItem extends StatelessWidget {
 }
 
 class _StandingsAvatar extends StatelessWidget {
-  const _StandingsAvatar({required this.item, this.slot});
+  const _StandingsAvatar({required this.item});
 
   static const double _radius = 13;
-  static const double _wreath = _radius * 2 / LaurelWreath.childShare;
-  static const double fullSlot = _wreath;
-  static const double shortSlot = 30;
 
   final _StandingsData item;
-
-  /// Width every row keeps for the avatar, so that the names line up; a narrower one leaves the winner's wreath
-  /// reaching over the padding instead of pushing the row wider.
-  final double? slot;
 
   @override
   Widget build(final BuildContext context) {
     final colors = GameColors.of(context);
-    final width = slot ?? _radius * 2;
-    final avatar = Container(
+    return Container(
       // The ring is drawn over the avatar's edge, so every avatar has the same size and position.
       foregroundDecoration: item.isMe
           ? BoxDecoration(
@@ -277,21 +257,6 @@ class _StandingsAvatar extends StatelessWidget {
             )
           : null,
       child: RacePlayerAvatar(player: item.player, radius: _radius, solverLevel: item.solverLevel),
-    );
-    if (!item.isFirst) {
-      return SizedBox(
-        width: width,
-        child: Center(child: avatar),
-      );
-    }
-    return SizedBox(
-      width: width,
-      height: width >= _wreath ? _wreath : _radius * 2,
-      child: OverflowBox(
-        maxWidth: _wreath,
-        maxHeight: _wreath,
-        child: LaurelWreath(size: _wreath, color: colors.laurel, child: avatar),
-      ),
     );
   }
 }

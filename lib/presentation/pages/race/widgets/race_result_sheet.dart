@@ -135,10 +135,7 @@ class _RaceResultSheetState extends State<RaceResultSheet> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (_isSoleWinner)
-                                  _LaurelTitle(title: _title, style: titleStyle, color: colors.laurel)
-                                else
-                                  Text(_title, style: titleStyle),
+                                Text(_title, style: titleStyle),
                                 if (widget.note case final note?)
                                   Text(note, style: TextStyle(fontSize: 13, color: colors.textSecondary)),
                               ],
@@ -525,32 +522,6 @@ class _ResultRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LaurelTitle extends StatelessWidget {
-  const _LaurelTitle({required this.title, required this.style, required this.color});
-
-  final String title;
-  final TextStyle style;
-  final Color color;
-
-  @override
-  Widget build(final BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 450),
-    curve: Curves.easeOutBack,
-    builder: (final context, final value, final child) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        LaurelBranch(color: color, mirrored: false, grow: value),
-        const SizedBox(width: 6),
-        Flexible(child: child!),
-        const SizedBox(width: 6),
-        LaurelBranch(color: color, mirrored: true, grow: value),
-      ],
-    ),
-    child: Text(title, style: style),
-  );
 }
 
 class _CheckeredPainter extends CustomPainter {
