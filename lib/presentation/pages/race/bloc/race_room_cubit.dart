@@ -22,9 +22,6 @@ abstract class RaceRoomState with _$RaceRoomState {
     /// Why entering failed, or why the last action in the room did.
     final RaceRoomFailure? failure,
     @Default(false) final bool isBusy,
-
-    /// Whether the room is known to match the server; see [RaceRoomRepository.watchPresence].
-    @Default(false) final bool isPresent,
   }) = _RaceRoomState;
 }
 
@@ -42,7 +39,6 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
 
   final RaceRoomRepository _repository;
   StreamSubscription<RaceRoom?>? _subscription;
-  StreamSubscription<bool>? _presenceSubscription;
   bool _hasLeft = false;
   bool _isFinishing = false;
   bool _isBoardPublished = false;
@@ -56,11 +52,6 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
   DateTime serverNow() => _repository.serverNow();
 
   Future<void> enter({required final RaceProfile profile, final String? code}) async {
-    _presenceSubscription ??= _repository.watchPresence().listen((final isPresent) {
-      if (!isClosed && !_hasLeft) {
-        emit(state.copyWith(isPresent: isPresent));
-      }
-    });
     try {
       final String entered;
       if (code == null) {
@@ -170,7 +161,6 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
     _hasLeft = true;
     _progressTimer?.cancel();
     await _subscription?.cancel();
-    await _presenceSubscription?.cancel();
     final code = state.code;
     if (code != null) {
       await _leaveQuietly(code);

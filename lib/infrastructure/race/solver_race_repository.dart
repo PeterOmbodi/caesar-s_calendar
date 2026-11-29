@@ -93,9 +93,6 @@ class SolverRaceRepository implements RaceRoomRepository {
   }
 
   @override
-  Stream<bool> watchPresence() => Stream.value(true);
-
-  @override
   Stream<RaceRoom?> watchRoom(final String code) {
     // The cubit listens after create, so the room it missed comes first.
     scheduleMicrotask(() => _emit(_room));

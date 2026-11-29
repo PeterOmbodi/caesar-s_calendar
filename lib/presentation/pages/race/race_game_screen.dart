@@ -48,7 +48,6 @@ class RaceGameScreen extends StatefulWidget {
     required this.startAtMs,
     required this.date,
     required this.solverLevel,
-    required this.isPresent,
   });
 
   final RaceRoom room;
@@ -58,9 +57,6 @@ class RaceGameScreen extends StatefulWidget {
 
   /// Null in a race between people.
   final SolverLevel? solverLevel;
-
-  /// Whether [room] is known to match the server: a device back online may still show itself as never gone.
-  final bool isPresent;
 
   @override
   State<RaceGameScreen> createState() => _RaceGameScreenState();
@@ -83,9 +79,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
   var _isStarted = false;
   var _isOver = false;
   var _isRaceLoaded = false;
-
-  /// Judged when this screen first saw the race over; data that comes later must not change it.
-  List<RaceStanding>? _finalStandings;
 
   /// Server time when this player solved, gave up or the board closed.
   int? _stoppedAtMs;
@@ -140,9 +133,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
     final me = room.player(widget.myUid);
     _isStarted = now >= widget.startAtMs;
     _isOver = _isOver || RaceRules.isOver(room, nowMs: now);
-    if (_isOver && widget.isPresent) {
-      _finalStandings ??= RaceResult.of(room, nowMs: now);
-    }
     final duration = me?.durationMs;
     if (duration != null) {
       _stoppedAtMs = widget.startAtMs + duration;
@@ -326,7 +316,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                             plan: plan,
                             hasControls: !_isOver || room.hostUid == widget.myUid,
                             room: room,
-                            finalStandings: _finalStandings,
                             myUid: widget.myUid,
                             nowMs: _nowMs,
                             now: _cubit.serverNow,
@@ -422,7 +411,6 @@ class _ResultSlot extends StatelessWidget {
     required this.plan,
     required this.hasControls,
     required this.room,
-    required this.finalStandings,
     required this.myUid,
     required this.nowMs,
     required this.now,
@@ -439,9 +427,6 @@ class _ResultSlot extends StatelessWidget {
   /// A guest has no controls once the race is over, so the bottom bar's room is free.
   final bool hasControls;
   final RaceRoom room;
-
-  /// Null until the race is over: till then the result is judged anew.
-  final List<RaceStanding>? finalStandings;
   final String myUid;
   final int nowMs;
   final DateTime Function() now;
@@ -454,10 +439,10 @@ class _ResultSlot extends StatelessWidget {
 
   @override
   Widget build(final BuildContext context) {
-    final judged = finalStandings;
-    final standings = judged == null ? RaceResult.of(room, nowMs: nowMs) : RaceResult.withPlayers(judged, room);
+    final standings = RaceResult.of(room, nowMs: nowMs);
     final isWinner = standings.any((final s) => s.player.uid == myUid && s.isWinner);
-    final hostCanStart = judged != null && room.hostUid != myUid && (room.player(room.hostUid)?.online ?? false);
+    final hostCanStart =
+        RaceRules.isOver(room, nowMs: nowMs) && room.hostUid != myUid && (room.player(room.hostUid)?.online ?? false);
     final sheet = RaceResultSheet(
       standings: standings,
       myUid: myUid,

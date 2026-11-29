@@ -110,15 +110,12 @@ void main() {
     ]);
   });
 
-  test('a result judged once keeps its outcomes and takes the latest players', () {
-    final judged = RaceResult.of(
-      _room([_player('a', durationMs: 200000), _player('b', online: false, lastSeen: _startAt)]),
-      nowMs: _startAt + 200000,
-    );
-    final later = _room([_player('a', durationMs: 200000), _player('b')]);
-    final standings = RaceResult.withPlayers(judged, later);
-    expect(_rows(standings), [('a', RaceOutcome.finished, 1, 0), ('b', RaceOutcome.out, null, null)]);
-    expect(standings.last.player.online, isTrue);
+  test('a solve within the time to finish counts when it arrives after the end', () {
+    final players = [_player('a', durationMs: 100000), _player('b', durationMs: 159000)];
+    expect(_result(players, nowMs: _startAt + 160200), [
+      ('a', RaceOutcome.finished, 1, 0),
+      ('b', RaceOutcome.finished, 2, 59000),
+    ]);
   });
 
   group('judged when the race ended', () {

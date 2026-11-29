@@ -30,13 +30,6 @@ abstract final class RaceResult {
     );
   }
 
-  /// [standings] judged once, with the players' latest data: boards arrive after the end, the outcomes must not
-  /// change when somebody comes back.
-  static List<RaceStanding> withPlayers(final List<RaceStanding> standings, final RaceRoom room) => [
-    for (final s in standings)
-      RaceStanding(player: room.player(s.player.uid) ?? s.player, outcome: s.outcome, place: s.place, gapMs: s.gapMs),
-  ];
-
   static List<RaceStanding> _at(final RaceRoom room, {required final int nowMs, required final bool isOver}) {
     final players = RaceRules.standings(room.players, nowMs: nowMs);
     final times = [for (final p in players) ?p.durationMs];

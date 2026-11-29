@@ -12,7 +12,7 @@ import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/race/race_room_mapper.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +28,7 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
   static const _deviceIdKey = 'raceDeviceId';
   static const _deviceIdLength = 16;
   static const _deviceIdChars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  static const _resultFields = ['durationMs', 'finishedAt', 'gaveUp', 'gaveUpAt', 'outAt', 'board'];
 
   final FirebaseDatabase _database;
   final AuthService _auth;
@@ -41,9 +42,6 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
   bool _isListeningToServer = false;
   final StreamController<bool> _connectionChanges = StreamController<bool>.broadcast();
   bool _isConnected = false;
-  final StreamController<bool> _presenceChanges = StreamController<bool>.broadcast();
-  bool _isPresent = false;
-  AppLifecycleListener? _lifecycleListener;
   Future<void>? _leaving;
 
   // The server forgets onDisconnect handlers once they fire, so they are set again after every reconnect.
@@ -164,12 +162,6 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
           ),
         ),
       );
-
-  @override
-  Stream<bool> watchPresence() async* {
-    yield _isPresent;
-    yield* _presenceChanges.stream;
-  }
 
   @override
   Future<void> setReady(final String code, {required final bool ready, required final int round}) => _guard(
@@ -393,8 +385,6 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
       return;
     }
     _isListeningToServer = true;
-    // A locked phone may not notice the lost connection before the race screen wakes up.
-    _lifecycleListener ??= AppLifecycleListener(onStateChange: _onLifecycleChanged);
     _database.ref('.info/serverTimeOffset').onValue.listen((final event) {
       final offset = event.snapshot.value;
       if (offset is num) {
@@ -410,31 +400,13 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
       _connectionChanges.add(isConnected);
       if (isConnected) {
         unawaited(_restorePresence());
-      } else {
-        _setPresent(false);
       }
     });
-  }
-
-  void _onLifecycleChanged(final AppLifecycleState state) {
-    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
-      _setPresent(false);
-    } else if (state == AppLifecycleState.resumed && _isConnected) {
-      unawaited(_restorePresence());
-    }
-  }
-
-  void _setPresent(final bool isPresent) {
-    if (isPresent != _isPresent) {
-      _isPresent = isPresent;
-      _presenceChanges.add(isPresent);
-    }
   }
 
   Future<void> _disconnect() async {
     _presenceCode = null;
     _isConnected = false;
-    _setPresent(false);
     try {
       await _database.goOffline();
     } on Exception {
@@ -447,7 +419,6 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
     _isHost = isHost;
     _inLobby = inLobby;
     await _registerDisconnect();
-    _setPresent(true);
   }
 
   Future<void> _registerDisconnect() async {
@@ -499,23 +470,36 @@ class RaceRoomRepositoryImpl implements RaceRoomRepository {
   }
 
   Future<void> _comeBack(final String code, final String uid, final RaceRoom? room) async {
-    final me = room?.player(uid);
-    // The others already count a player away this long as out; coming back must not reopen the race for them.
-    final lastSeen = me?.lastSeen;
-    final isOut =
-        room != null &&
-        me != null &&
-        lastSeen != null &&
-        RaceRules.wentOutDuringRace(room, me, nowMs: serverNow().millisecondsSinceEpoch);
-    await _guard(
-      _player(code, uid).update({
-        'online': true,
-        'device': _requireDeviceId(),
-        if (isOut) 'outAt': lastSeen + RaceRules.reconnectTime.inMilliseconds,
-      }),
+    final device = _requireDeviceId();
+    final player = _player(code, uid);
+    // The others already count a player away this long as out; coming back must not reopen the race for them. The
+    // transaction decides on the server's record: a read can come from the local copy, where the player never left.
+    final result = await _guard(
+      player.runTransaction((final value) {
+        if (value is! Map) {
+          return Transaction.success(value);
+        }
+        final data = {for (final MapEntry(key: k, value: v) in value.entries) '$k': v};
+        // Such fields only pass the rules when just written, and with any of them the player cannot be out anyway.
+        if (room == null || _resultFields.any((final field) => data[field] != null)) {
+          return Transaction.abort();
+        }
+        final me = RaceRoomMapper.playerFromValue(uid, data, round: room.round);
+        final lastSeen = me.lastSeen;
+        final isOut =
+            lastSeen != null &&
+            RaceRules.wentOutDuringRace(room.withPlayer(me), me, nowMs: serverNow().millisecondsSinceEpoch);
+        return Transaction.success({
+          ...data,
+          'online': true,
+          'device': device,
+          if (isOut) 'outAt': lastSeen + RaceRules.reconnectTime.inMilliseconds,
+        });
+      }, applyLocally: false),
     );
-    // The room was read from the server just now and the write went through.
-    _setPresent(true);
+    if (!result.committed) {
+      await _guard(player.update({'online': true, 'device': device}));
+    }
   }
 
   Future<T> _guard<T>(final Future<T> operation, {final RaceRoomFailure? denied}) async {

@@ -44,6 +44,10 @@ abstract final class RaceRoomMapper {
     );
   }
 
+  /// One `players/{uid}` node, for a decision on the player's own record.
+  static RacePlayer playerFromValue(final String uid, final Map<String, Object?> data, {required final int round}) =>
+      _player(uid, data, round, colorIndex: _int(data['colorIndex']) ?? 0);
+
   static int _freeColor(final int preferred, final Set<int> taken) {
     for (var step = 0; step < NicknameGenerator.colorCount; step++) {
       final color = (preferred + step) % NicknameGenerator.colorCount;
