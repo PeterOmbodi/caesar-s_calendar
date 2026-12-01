@@ -3,6 +3,7 @@
 - a race goes on when the opponent drops out or gives up
 - coming back to a race no longer changes its result
 - laurels only in the race result; a checkered flag for finishers in the standings
+- Privacy Policy and Open web version links in Settings, also without an account; a link that cannot be opened shows a message
 
 ## 1.14.5+53
 - fix Google sign-in on Android release builds

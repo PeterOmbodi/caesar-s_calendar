@@ -1,7 +1,7 @@
 {
   "@@locale": "sv",
-  "accountAndSyncDescription": "Synkronisera sessioner mellan enheter. Webben och iOS stöder Google- och Apple-inloggning; Android använder Google.",
-  "accountAndSyncIntroMessage": "Använd ett konto för att synkronisera dina pusselsessioner mellan enheter.\n\nWebbversionen och iOS stöder inloggning med Google och Apple. På Android använder du Google-inloggning.",
+  "accountAndSyncDescription": "Synkronisera sessioner mellan enheter med ditt Apple- eller Google-konto.",
+  "accountAndSyncDescriptionGoogle": "Synkronisera sessioner mellan enheter med ditt Google-konto.",
   "accountAndSyncTitle": "Konto och synkronisering",
   "accountCloudReplaceCancel": "Fortsätt som gäst",
   "accountCloudReplaceContinue": "Fortsätt",
@@ -380,5 +380,7 @@
   "toolbarNext": "Nästa",
   "toolbarPrevious": "Föregående",
   "toolbarRotate": "Rotera",
-  "undo": "Ångra"
+  "undo": "Ångra",
+  "privacyPolicy": "Integritetspolicy",
+  "privacyPolicyOpenError": "Kunde inte öppna integritetspolicyn."
 }

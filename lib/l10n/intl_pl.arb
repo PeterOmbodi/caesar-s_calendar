@@ -1,7 +1,7 @@
 {
   "@@locale": "pl",
-  "accountAndSyncDescription": "Synchronizuj sesje między urządzeniami. Web i iOS obsługują logowanie Google i Apple; Android używa Google.",
-  "accountAndSyncIntroMessage": "Użyj konta, aby synchronizować sesje łamigłówki między urządzeniami.\n\nWersja webowa i iOS obsługują logowanie przez Google i Apple. Na Androidzie użyj logowania Google.",
+  "accountAndSyncDescription": "Synchronizuj sesje między urządzeniami za pomocą konta Apple lub Google.",
+  "accountAndSyncDescriptionGoogle": "Synchronizuj sesje między urządzeniami za pomocą konta Google.",
   "accountAndSyncTitle": "Konto i synchronizacja",
   "accountCloudReplaceCancel": "Pozostań gościem",
   "accountCloudReplaceContinue": "Kontynuuj",
@@ -380,5 +380,7 @@
   "toolbarNext": "Następne",
   "toolbarPrevious": "Poprzednie",
   "toolbarRotate": "Obróć",
-  "undo": "Cofnij"
+  "undo": "Cofnij",
+  "privacyPolicy": "Polityka prywatności",
+  "privacyPolicyOpenError": "Nie udało się otworzyć polityki prywatności."
 }

@@ -1,7 +1,7 @@
 {
   "@@locale": "lv",
   "accountAndSyncDescription": "Pieraksties, lai sesijas saglabātos tavās ierīcēs.",
-  "accountAndSyncIntroMessage": "Konts sinhronizē saglabātās un pabeigtās sesijas starp tavām ierīcēm.\n\nTīmeklī un iOS vari pierakstīties ar Google vai Apple kontu. Android ierīcēs vari izmantot Google kontu.\n\nTīmekļa versijā ir pieejami tie paši mīklu datumi un saglabātās sesijas.",
+  "accountAndSyncDescriptionGoogle": "Pieraksties, lai sesijas saglabātos tavās ierīcēs.",
   "accountAndSyncTitle": "Konts un sinhronizācija",
   "accountCloudReplaceCancel": "Atcelt",
   "accountCloudReplaceContinue": "Turpināt",
@@ -380,5 +380,7 @@
   "toolbarNext": "Nākamais",
   "toolbarPrevious": "Iepriekš",
   "toolbarRotate": "Pagriezt",
-  "undo": "Atsaukt"
+  "undo": "Atsaukt",
+  "privacyPolicy": "Privātuma politika",
+  "privacyPolicyOpenError": "Neizdevās atvērt privātuma politiku."
 }

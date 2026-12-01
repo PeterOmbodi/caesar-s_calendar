@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
-  "accountAndSyncDescription": "Sync sessions across devices. Web and iOS support Google and Apple sign-in; Android uses Google.",
-  "accountAndSyncIntroMessage": "Use an account to sync your puzzle sessions across devices.\n\nThe web version and iOS support Google and Apple sign-in. On Android, use Google sign-in.",
+  "accountAndSyncDescription": "Sync sessions across devices with your Apple or Google account.",
+  "accountAndSyncDescriptionGoogle": "Sync sessions across devices with your Google account.",
   "accountAndSyncTitle": "Account & Sync",
   "accountCloudReplaceCancel": "Stay guest",
   "accountCloudReplaceContinue": "Continue",
@@ -380,5 +380,7 @@
   "toolbarNext": "Next",
   "toolbarPrevious": "Previous",
   "toolbarRotate": "Rotate",
-  "undo": "Undo"
+  "undo": "Undo",
+  "privacyPolicy": "Privacy Policy",
+  "privacyPolicyOpenError": "Could not open the privacy policy."
 }

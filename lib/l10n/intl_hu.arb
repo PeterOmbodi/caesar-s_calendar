@@ -1,7 +1,7 @@
 {
   "@@locale": "hu",
   "accountAndSyncDescription": "Jelentkezz be, hogy a játékmenetek megmaradjanak az eszközeiden.",
-  "accountAndSyncIntroMessage": "A fiók szinkronizálja a mentett és befejezett játékmeneteket az eszközeid között.\n\nWeben és iOS-en Google- vagy Apple-fiókkal jelentkezhetsz be. Androidon Google-fiókot használhatsz.\n\nA webes verzióból ugyanazokat a feladványdátumokat és mentett játékmeneteket érheted el.",
+  "accountAndSyncDescriptionGoogle": "Jelentkezz be, hogy a játékmenetek megmaradjanak az eszközeiden.",
   "accountAndSyncTitle": "Fiók és szinkronizálás",
   "accountCloudReplaceCancel": "Mégse",
   "accountCloudReplaceContinue": "Folytatás",
@@ -380,5 +380,7 @@
   "toolbarNext": "Következő",
   "toolbarPrevious": "Előző",
   "toolbarRotate": "Forgatás",
-  "undo": "Visszavonás"
+  "undo": "Visszavonás",
+  "privacyPolicy": "Adatvédelmi irányelvek",
+  "privacyPolicyOpenError": "Az adatvédelmi irányelveket nem sikerült megnyitni."
 }

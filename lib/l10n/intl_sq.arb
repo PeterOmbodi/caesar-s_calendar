@@ -1,7 +1,7 @@
 {
   "@@locale": "sq",
   "accountAndSyncDescription": "Identifikohu që seancat të ruhen në pajisjet e tua.",
-  "accountAndSyncIntroMessage": "Llogaria sinkronizon seancat e ruajtura dhe të përfunduara ndërmjet pajisjeve të tua.\n\nNë web dhe iOS mund të identifikohesh me llogari Google ose Apple. Në Android mund të përdorësh llogari Google.\n\nVersioni web ka të njëjtat data enigme dhe seanca të ruajtura.",
+  "accountAndSyncDescriptionGoogle": "Identifikohu që seancat të ruhen në pajisjet e tua.",
   "accountAndSyncTitle": "Llogaria dhe sinkronizimi",
   "accountCloudReplaceCancel": "Anulo",
   "accountCloudReplaceContinue": "Vazhdo",
@@ -380,5 +380,7 @@
   "toolbarNext": "Pas",
   "toolbarPrevious": "Para",
   "toolbarRotate": "Rrotullo",
-  "undo": "Zhbëj"
+  "undo": "Zhbëj",
+  "privacyPolicy": "Politika e privatësisë",
+  "privacyPolicyOpenError": "Nuk u arrit të hapej politika e privatësisë."
 }

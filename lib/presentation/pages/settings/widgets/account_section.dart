@@ -15,9 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-const _webVersionUri = 'https://peterombodi.github.io/caesar-s_calendar/';
 const _sectionGap = SizedBox(height: 28);
 
 class AccountSection extends StatefulWidget {
@@ -97,14 +95,6 @@ class _AccountSectionState extends State<AccountSection> {
     await cubit.deleteAccount();
   }
 
-  Future<void> _openWebVersion() async {
-    final didLaunch = await launchUrl(Uri.parse(_webVersionUri), mode: LaunchMode.externalApplication);
-    if (!mounted || didLaunch) {
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.current.accountOpenWebVersionError)));
-  }
-
   @override
   Widget build(final BuildContext context) {
     final auth = widget.auth;
@@ -138,14 +128,6 @@ class _AccountSectionState extends State<AccountSection> {
             padding: const EdgeInsets.only(top: 12),
             child: _Note(error, color: colors.bad),
           ),
-        if (!kIsWeb) ...[
-          _sectionGap,
-          InsetSection(
-            children: [
-              InsetRow(icon: Icons.open_in_new, title: S.current.accountOpenWebVersion, onTap: _openWebVersion),
-            ],
-          ),
-        ],
       ],
     );
   }
@@ -194,7 +176,10 @@ class _SignedOut extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Note(S.current.accountAndSyncDescription, color: colors.textSecondary),
+        _Note(
+          supportsAppleSignIn ? S.current.accountAndSyncDescription : S.current.accountAndSyncDescriptionGoogle,
+          color: colors.textSecondary,
+        ),
         const SizedBox(height: 16),
         if (supportsAppleSignIn) ...[
           // Apple's button style: black on light, white on dark.

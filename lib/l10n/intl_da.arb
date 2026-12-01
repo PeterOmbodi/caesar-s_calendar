@@ -1,7 +1,7 @@
 {
   "@@locale": "da",
-  "accountAndSyncDescription": "Synkroniser sessioner mellem enheder. Web og iOS understøtter Google- og Apple-login; Android bruger Google.",
-  "accountAndSyncIntroMessage": "Brug en konto til at synkronisere dine puslespilssessioner mellem enheder.\n\nWebversionen og iOS understøtter login med Google og Apple. På Android skal du bruge Google-login.",
+  "accountAndSyncDescription": "Synkroniser sessioner mellem enheder med din Apple- eller Google-konto.",
+  "accountAndSyncDescriptionGoogle": "Synkroniser sessioner mellem enheder med din Google-konto.",
   "accountAndSyncTitle": "Konto og synkronisering",
   "accountCloudReplaceCancel": "Forbliv gæst",
   "accountCloudReplaceContinue": "Fortsæt",
@@ -380,5 +380,7 @@
   "toolbarNext": "Næste",
   "toolbarPrevious": "Forrige",
   "toolbarRotate": "Drej",
-  "undo": "Fortryd"
+  "undo": "Fortryd",
+  "privacyPolicy": "Privatlivspolitik",
+  "privacyPolicyOpenError": "Kunne ikke åbne privatlivspolitikken."
 }

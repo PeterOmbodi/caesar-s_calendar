@@ -1,7 +1,7 @@
 {
   "@@locale": "pt",
-  "accountAndSyncDescription": "Sincronize sessões entre dispositivos. Web e iOS aceitam login com Google e Apple; Android usa Google.",
-  "accountAndSyncIntroMessage": "Use uma conta para sincronizar suas sessões do quebra-cabeça entre dispositivos.\n\nA versão web e o iOS aceitam login com Google e Apple. No Android, use o login com Google.",
+  "accountAndSyncDescription": "Sincronize sessões entre dispositivos com sua conta Apple ou Google.",
+  "accountAndSyncDescriptionGoogle": "Sincronize sessões entre dispositivos com sua conta Google.",
   "accountAndSyncTitle": "Conta e sincronização",
   "accountCloudReplaceCancel": "Continuar como convidado",
   "accountCloudReplaceContinue": "Continuar",
@@ -380,5 +380,7 @@
   "toolbarNext": "Seguinte",
   "toolbarPrevious": "Anterior",
   "toolbarRotate": "Rodar",
-  "undo": "Desfazer"
+  "undo": "Desfazer",
+  "privacyPolicy": "Política de privacidade",
+  "privacyPolicyOpenError": "Não foi possível abrir a política de privacidade."
 }

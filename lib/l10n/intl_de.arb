@@ -1,7 +1,7 @@
 {
   "@@locale": "de",
-  "accountAndSyncDescription": "Synchronisiere Sitzungen zwischen Geräten. Web und iOS unterstützen Google- und Apple-Anmeldung; Android verwendet Google.",
-  "accountAndSyncIntroMessage": "Verwende ein Konto, um deine Puzzle-Sitzungen zwischen Geräten zu synchronisieren.\n\nDie Web-Version und iOS unterstützen die Anmeldung mit Google und Apple. Auf Android verwende die Google-Anmeldung.",
+  "accountAndSyncDescription": "Synchronisiere Sitzungen zwischen Geräten mit deinem Apple- oder Google-Konto.",
+  "accountAndSyncDescriptionGoogle": "Synchronisiere Sitzungen zwischen Geräten mit deinem Google-Konto.",
   "accountAndSyncTitle": "Konto & Synchronisierung",
   "accountCloudReplaceCancel": "Gast bleiben",
   "accountCloudReplaceContinue": "Fortfahren",
@@ -380,5 +380,7 @@
   "toolbarNext": "Weiter",
   "toolbarPrevious": "Zurück",
   "toolbarRotate": "Drehen",
-  "undo": "Rückgängig"
+  "undo": "Rückgängig",
+  "privacyPolicy": "Datenschutzerklärung",
+  "privacyPolicyOpenError": "Die Datenschutzerklärung konnte nicht geöffnet werden."
 }

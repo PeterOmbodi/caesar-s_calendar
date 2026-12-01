@@ -1,7 +1,7 @@
 {
   "@@locale": "et",
   "accountAndSyncDescription": "Logi sisse, et seansid püsiksid sinu seadmetes alles.",
-  "accountAndSyncIntroMessage": "Konto sünkroonib salvestatud ja lõpetatud seansid sinu seadmete vahel.\n\nVeebis ja iOS-is saad sisse logida Google'i või Apple'i kontoga. Androidis saad kasutada Google'i kontot.\n\nVeebiversioonis on samad puslekuupäevad ja salvestatud seansid.",
+  "accountAndSyncDescriptionGoogle": "Logi sisse, et seansid püsiksid sinu seadmetes alles.",
   "accountAndSyncTitle": "Konto ja sünkroonimine",
   "accountCloudReplaceCancel": "Tühista",
   "accountCloudReplaceContinue": "Jätka",
@@ -380,5 +380,7 @@
   "toolbarNext": "Järgmine",
   "toolbarPrevious": "Eelmine",
   "toolbarRotate": "Pööra",
-  "undo": "Võta tagasi"
+  "undo": "Võta tagasi",
+  "privacyPolicy": "Privaatsuspoliitika",
+  "privacyPolicyOpenError": "Privaatsuspoliitikat ei saanud avada."
 }

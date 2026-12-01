@@ -1,7 +1,7 @@
 {
   "@@locale": "lt",
   "accountAndSyncDescription": "Prisijunk, kad sesijos būtų išsaugotos visuose tavo įrenginiuose.",
-  "accountAndSyncIntroMessage": "Paskyra sinchronizuoja išsaugotas ir užbaigtas sesijas tarp tavo įrenginių.\n\nŽiniatinklyje ir iOS gali prisijungti naudodamas Google arba Apple paskyrą. Android gali naudoti Google paskyrą.\n\nŽiniatinklio versijoje pasiekiamos tos pačios galvosūkio datos ir išsaugotos sesijos.",
+  "accountAndSyncDescriptionGoogle": "Prisijunk, kad sesijos būtų išsaugotos visuose tavo įrenginiuose.",
   "accountAndSyncTitle": "Paskyra ir sinchronizavimas",
   "accountCloudReplaceCancel": "Atšaukti",
   "accountCloudReplaceContinue": "Tęsti",
@@ -380,5 +380,7 @@
   "toolbarNext": "Kitas",
   "toolbarPrevious": "Ankstesnis",
   "toolbarRotate": "Pasukti",
-  "undo": "Atšaukti"
+  "undo": "Atšaukti",
+  "privacyPolicy": "Privatumo politika",
+  "privacyPolicyOpenError": "Nepavyko atidaryti privatumo politikos."
 }
