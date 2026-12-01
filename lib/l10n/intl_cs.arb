@@ -1,7 +1,7 @@
 {
   "@@locale": "cs",
-  "accountAndSyncDescription": "Synchronizujte relace mezi zařízeními. Web a iOS podporují přihlášení Google i Apple; Android používá Google.",
-  "accountAndSyncIntroMessage": "Použijte účet k synchronizaci relací hlavolamu mezi zařízeními.\n\nWebová verze a iOS podporují přihlášení přes Google i Apple. Na Androidu použijte přihlášení přes Google.",
+  "accountAndSyncDescription": "Synchronizujte relace mezi zařízeními pomocí účtu Apple nebo Google.",
+  "accountAndSyncDescriptionGoogle": "Synchronizujte relace mezi zařízeními pomocí účtu Google.",
   "accountAndSyncTitle": "Účet a synchronizace",
   "accountCloudReplaceCancel": "Zůstat jako host",
   "accountCloudReplaceContinue": "Pokračovat",
@@ -380,5 +380,7 @@
   "toolbarNext": "Další",
   "toolbarPrevious": "Předchozí",
   "toolbarRotate": "Otočit",
-  "undo": "Zpět"
+  "undo": "Zpět",
+  "privacyPolicy": "Zásady ochrany osobních údajů",
+  "privacyPolicyOpenError": "Zásady ochrany osobních údajů se nepodařilo otevřít."
 }

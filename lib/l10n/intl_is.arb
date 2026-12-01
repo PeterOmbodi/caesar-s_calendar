@@ -1,7 +1,7 @@
 {
   "@@locale": "is",
   "accountAndSyncDescription": "Skráðu þig inn til að halda leikjalotum á milli tækjanna þinna.",
-  "accountAndSyncIntroMessage": "Reikningur samstillir vistaðar og kláraðar leikjalotur á milli tækjanna þinna.\n\nÁ vefnum og í iOS geturðu skráð þig inn með Google- eða Apple-reikningi. Á Android geturðu notað Google-reikning.\n\nVefútgáfan hefur sömu þrautardagsetningar og vistuðu leikjalotur.",
+  "accountAndSyncDescriptionGoogle": "Skráðu þig inn til að halda leikjalotum á milli tækjanna þinna.",
   "accountAndSyncTitle": "Reikningur og samstilling",
   "accountCloudReplaceCancel": "Hætta við",
   "accountCloudReplaceContinue": "Halda áfram",
@@ -380,5 +380,7 @@
   "toolbarNext": "Næsta",
   "toolbarPrevious": "Fyrri",
   "toolbarRotate": "Snúa",
-  "undo": "Afturkalla"
+  "undo": "Afturkalla",
+  "privacyPolicy": "Persónuverndarstefna",
+  "privacyPolicyOpenError": "Ekki tókst að opna persónuverndarstefnuna."
 }

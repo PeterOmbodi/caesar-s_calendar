@@ -1,7 +1,7 @@
 {
   "@@locale": "mk",
-  "accountAndSyncDescription": "Синхронизирајте сесии меѓу уреди. Web и iOS поддржуваат најава со Google и Apple; Android користи Google.",
-  "accountAndSyncIntroMessage": "Користете сметка за да ги синхронизирате сесиите на сложувалката меѓу уреди.\n\nWeb верзијата и iOS поддржуваат најава со Google и Apple. На Android користете најава со Google.",
+  "accountAndSyncDescription": "Синхронизирајте сесии меѓу уреди со сметка на Apple или Google.",
+  "accountAndSyncDescriptionGoogle": "Синхронизирајте сесии меѓу уреди со сметка на Google.",
   "accountAndSyncTitle": "Сметка и синхронизација",
   "accountCloudReplaceCancel": "Остани гостин",
   "accountCloudReplaceContinue": "Продолжи",
@@ -380,5 +380,7 @@
   "toolbarNext": "Следно",
   "toolbarPrevious": "Претходно",
   "toolbarRotate": "Ротирај",
-  "undo": "Поништи"
+  "undo": "Поништи",
+  "privacyPolicy": "Политика за приватност",
+  "privacyPolicyOpenError": "Не може да се отвори политиката за приватност."
 }

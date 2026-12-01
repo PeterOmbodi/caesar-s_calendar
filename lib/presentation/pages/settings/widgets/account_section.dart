@@ -6,6 +6,7 @@ import 'package:caesar_puzzle/presentation/pages/achievements/achievements_scree
 import 'package:caesar_puzzle/presentation/pages/leaderboard/leaderboard_screen.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/bloc/public_profile_cubit.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_display.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/legal_links.dart';
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
 import 'package:caesar_puzzle/presentation/widgets/confirm_dialog.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_switch.dart';
@@ -138,14 +139,18 @@ class _AccountSectionState extends State<AccountSection> {
             padding: const EdgeInsets.only(top: 12),
             child: _Note(error, color: colors.bad),
           ),
-        if (!kIsWeb) ...[
-          _sectionGap,
-          InsetSection(
-            children: [
+        _sectionGap,
+        InsetSection(
+          children: [
+            if (!kIsWeb)
               InsetRow(icon: Icons.open_in_new, title: S.current.accountOpenWebVersion, onTap: _openWebVersion),
-            ],
-          ),
-        ],
+            InsetRow(
+              icon: Icons.privacy_tip_outlined,
+              title: S.current.privacyPolicy,
+              onTap: () => openPrivacyPolicy(context),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -194,7 +199,10 @@ class _SignedOut extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Note(S.current.accountAndSyncDescription, color: colors.textSecondary),
+        _Note(
+          supportsAppleSignIn ? S.current.accountAndSyncDescription : S.current.accountAndSyncDescriptionGoogle,
+          color: colors.textSecondary,
+        ),
         const SizedBox(height: 16),
         if (supportsAppleSignIn) ...[
           // Apple's button style: black on light, white on dark.

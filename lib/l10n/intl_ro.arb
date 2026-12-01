@@ -1,7 +1,7 @@
 {
   "@@locale": "ro",
-  "accountAndSyncDescription": "Sincronizează sesiunile între dispozitive. Web și iOS acceptă conectarea cu Google și Apple; Android folosește Google.",
-  "accountAndSyncIntroMessage": "Folosește un cont pentru a sincroniza sesiunile de puzzle între dispozitive.\n\nVersiunea web și iOS acceptă conectarea cu Google și Apple. Pe Android, folosește conectarea cu Google.",
+  "accountAndSyncDescription": "Sincronizează sesiunile între dispozitive cu contul Apple sau Google.",
+  "accountAndSyncDescriptionGoogle": "Sincronizează sesiunile între dispozitive cu contul Google.",
   "accountAndSyncTitle": "Cont și sincronizare",
   "accountCloudReplaceCancel": "Rămâi invitat",
   "accountCloudReplaceContinue": "Continuă",
@@ -380,5 +380,7 @@
   "toolbarNext": "Următor",
   "toolbarPrevious": "Anterior",
   "toolbarRotate": "Rotește",
-  "undo": "Anulează"
+  "undo": "Anulează",
+  "privacyPolicy": "Politica de confidențialitate",
+  "privacyPolicyOpenError": "Politica de confidențialitate nu a putut fi deschisă."
 }

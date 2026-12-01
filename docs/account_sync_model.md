@@ -152,6 +152,27 @@ Recommended tone:
 - Downloads and the cloud-data check read from the server only. Offline, the cache could miss newer documents while holding this device's own later writes, which would move the checkpoint past documents never downloaded, and an empty cache would read as no cloud data. Offline, sync fails instead.
 - After a failure the sync runner retries by itself after 10 s, 30 s, 1 min, then every 5 min until it succeeds; returning to the app also syncs.
 
+## Data Map
+
+Checked against the code and the security rules (`firestore.rules`, `database.rules.json`) on 2026-12-01.
+Deletion described as implemented; the gaps are tracked in `docs/superpowers/plans/2026-12-01-app-store-resubmission.md`.
+
+| Data | Where | Who can read | Purpose | Removed by |
+|---|---|---|---|---|
+| Sessions, move history, configs, solutions, solution counts, help times, settings | Local database / preferences on the device | Device only | Play without an account | Deleting the app or its data; account deletion clears it |
+| Firebase Auth user: UID, email (or Apple relay), name, Google photo URL | Firebase Authentication | Firebase; the app shows them to the signed-in user | Sign-in, linking data to the account | Account deletion (`user.delete()`) |
+| `users/{uid}`: `uid`, `createdAt`, `updatedAt`, `isAnonymous` | Firestore | Owner only | Account root | Account deletion; a failed delete is currently ignored (plan Task 2) |
+| `users/{uid}/sessions`, `configs`, `solvedSolutions`, `solutionCounts`, `assists` | Firestore | Owner only | Cross-device sync | Account deletion |
+| `publicUsers/{uid}`: nickname, nickname source, color, streaks | Firestore | Any signed-in user | Leaderboards, opt-in (off by default) | Turning leaderboards off; account deletion |
+| `leaderboards/{boardId}/entries/{uid}`: UID, nickname, color, time/points/days, `reachedAt`, `expireAt` | Firestore | Any signed-in user | Leaderboards, opt-in | Turning leaderboards off; account deletion. `expireAt` (day 30 days, week 365 days) is set, but a TTL policy is not in this repository and has not been confirmed |
+| `rooms/{code}`: host UID, status, settings, round, puzzle date, start/finish times | Realtime Database | Any signed-in user who knows the code | Online races (sign-in required) | Host leaving or closing (onDisconnect), stale-room job `tool/cleanup_rooms.mjs` (idle > 24 h with nobody online, any room > 7 days). Not removed by account deletion (plan Task 3) |
+| `rooms/{code}/players/{uid}`: nickname, color, app-generated device ID, join time, online, last seen, ready, board pieces, progress, finish, gave up | Realtime Database | As above | Online races | Leaving the room, the host removing the player in the lobby, room removal. Not removed by account deletion (plan Task 3) |
+| Race device ID (`raceDeviceId`) | Shared preferences on the device | Device; copied into the room record | One active connection per player | Deleting the app or its data |
+| App Check attestation (App Attest/DeviceCheck, Play Integrity, reCAPTCHA Enterprise) | Apple / Google / Firebase | Those services | Protecting the backend from abuse | Under the providers' policies |
+
+Races against the solver run on the device and write nothing to the server. The app has no analytics,
+advertising or crash-reporting SDKs. The public privacy policy lives in the separate `caesar-privacy-policy` repository (`en/`, `ua/`, `ios/en/`, `ios/ua/`).
+
 ## Summary
 
 The intended mental model is:

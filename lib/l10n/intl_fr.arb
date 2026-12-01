@@ -1,7 +1,7 @@
 {
   "@@locale": "fr",
-  "accountAndSyncDescription": "Synchronisez les sessions entre les appareils. Le web et iOS prennent en charge la connexion Google et Apple; Android utilise Google.",
-  "accountAndSyncIntroMessage": "Utilisez un compte pour synchroniser vos sessions de puzzle entre les appareils.\n\nLa version web et iOS prennent en charge la connexion avec Google et Apple. Sur Android, utilisez la connexion Google.",
+  "accountAndSyncDescription": "Synchronisez les sessions entre les appareils avec votre compte Apple ou Google.",
+  "accountAndSyncDescriptionGoogle": "Synchronisez les sessions entre les appareils avec votre compte Google.",
   "accountAndSyncTitle": "Compte et synchronisation",
   "accountCloudReplaceCancel": "Rester invité",
   "accountCloudReplaceContinue": "Continuer",
@@ -380,5 +380,7 @@
   "toolbarNext": "Suivant",
   "toolbarPrevious": "Précédent",
   "toolbarRotate": "Pivoter",
-  "undo": "Annuler"
+  "undo": "Annuler",
+  "privacyPolicy": "Politique de confidentialité",
+  "privacyPolicyOpenError": "Impossible d'ouvrir la politique de confidentialité."
 }

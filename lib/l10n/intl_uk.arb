@@ -1,7 +1,7 @@
 {
   "@@locale": "uk",
-  "accountAndSyncDescription": "Синхронізуй сесії між пристроями. У веб-версії та на iOS доступні Google і Apple; на Android використовується Google.",
-  "accountAndSyncIntroMessage": "Використовуй акаунт, щоб синхронізувати сесії пазлів між пристроями.\n\nУ веб-версії та на iOS доступний вхід через Google і Apple. На Android використовуй вхід через Google.",
+  "accountAndSyncDescription": "Синхронізуй сесії між пристроями через акаунт Apple або Google.",
+  "accountAndSyncDescriptionGoogle": "Синхронізуй сесії між пристроями через акаунт Google.",
   "accountAndSyncTitle": "Акаунт і синхронізація",
   "accountCloudReplaceCancel": "Залишитись гостем",
   "accountCloudReplaceContinue": "Продовжити",
@@ -380,5 +380,7 @@
   "toolbarNext": "Далі",
   "toolbarPrevious": "Назад",
   "toolbarRotate": "Повернути",
-  "undo": "Скасувати"
+  "undo": "Скасувати",
+  "privacyPolicy": "Політика конфіденційності",
+  "privacyPolicyOpenError": "Не вдалося відкрити політику конфіденційності."
 }

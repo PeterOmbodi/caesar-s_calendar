@@ -1,7 +1,7 @@
 {
   "@@locale": "bg",
-  "accountAndSyncDescription": "Синхронизирайте сесии между устройства. Web и iOS поддържат вход с Google и Apple; Android използва Google.",
-  "accountAndSyncIntroMessage": "Използвайте акаунт, за да синхронизирате сесиите на пъзела между устройства.\n\nWeb версията и iOS поддържат вход с Google и Apple. На Android използвайте вход с Google.",
+  "accountAndSyncDescription": "Синхронизирайте сесии между устройства с акаунт в Apple или Google.",
+  "accountAndSyncDescriptionGoogle": "Синхронизирайте сесии между устройства с акаунт в Google.",
   "accountAndSyncTitle": "Акаунт и синхронизация",
   "accountCloudReplaceCancel": "Остани гост",
   "accountCloudReplaceContinue": "Продължи",
@@ -380,5 +380,7 @@
   "toolbarNext": "Напред",
   "toolbarPrevious": "Назад",
   "toolbarRotate": "Завърти",
-  "undo": "Отмени"
+  "undo": "Отмени",
+  "privacyPolicy": "Политика за поверителност",
+  "privacyPolicyOpenError": "Политиката за поверителност не можа да бъде отворена."
 }

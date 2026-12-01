@@ -1,7 +1,7 @@
 {
   "@@locale": "sl",
-  "accountAndSyncDescription": "Sinhronizirajte seje med napravami. Web in iOS podpirata prijavo z Googlom in Applom; Android uporablja Google.",
-  "accountAndSyncIntroMessage": "Uporabite račun za sinhronizacijo sej sestavljanke med napravami.\n\nSpletna različica in iOS podpirata prijavo z Googlom in Applom. Na Androidu uporabite prijavo z Googlom.",
+  "accountAndSyncDescription": "Sinhronizirajte seje med napravami z računom Apple ali Google.",
+  "accountAndSyncDescriptionGoogle": "Sinhronizirajte seje med napravami z računom Google.",
   "accountAndSyncTitle": "Račun in sinhronizacija",
   "accountCloudReplaceCancel": "Ostani gost",
   "accountCloudReplaceContinue": "Nadaljuj",
@@ -380,5 +380,7 @@
   "toolbarNext": "Naslednja",
   "toolbarPrevious": "Prejšnja",
   "toolbarRotate": "Zavrti",
-  "undo": "Razveljavi"
+  "undo": "Razveljavi",
+  "privacyPolicy": "Pravilnik o zasebnosti",
+  "privacyPolicyOpenError": "Pravilnika o zasebnosti ni bilo mogoče odpreti."
 }

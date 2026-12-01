@@ -1,7 +1,7 @@
 {
   "@@locale": "nl",
-  "accountAndSyncDescription": "Synchroniseer sessies tussen apparaten. Web en iOS ondersteunen Google- en Apple-inloggen; Android gebruikt Google.",
-  "accountAndSyncIntroMessage": "Gebruik een account om je puzzelsessies tussen apparaten te synchroniseren.\n\nDe webversie en iOS ondersteunen inloggen met Google en Apple. Gebruik op Android Google-inloggen.",
+  "accountAndSyncDescription": "Synchroniseer sessies tussen apparaten met je Apple- of Google-account.",
+  "accountAndSyncDescriptionGoogle": "Synchroniseer sessies tussen apparaten met je Google-account.",
   "accountAndSyncTitle": "Account en synchronisatie",
   "accountCloudReplaceCancel": "Gast blijven",
   "accountCloudReplaceContinue": "Doorgaan",
@@ -380,5 +380,7 @@
   "toolbarNext": "Volgende",
   "toolbarPrevious": "Vorige",
   "toolbarRotate": "Draaien",
-  "undo": "Herstel"
+  "undo": "Herstel",
+  "privacyPolicy": "Privacybeleid",
+  "privacyPolicyOpenError": "Kan het privacybeleid niet openen."
 }

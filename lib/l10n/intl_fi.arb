@@ -1,7 +1,7 @@
 {
   "@@locale": "fi",
-  "accountAndSyncDescription": "Synkronoi istunnot laitteiden välillä. Web ja iOS tukevat Google- ja Apple-kirjautumista; Android käyttää Googlea.",
-  "accountAndSyncIntroMessage": "Käytä tiliä synkronoidaksesi pulmaistuntosi laitteiden välillä.\n\nWeb-versio ja iOS tukevat kirjautumista Googlella ja Applella. Androidissa käytä Google-kirjautumista.",
+  "accountAndSyncDescription": "Synkronoi istunnot laitteiden välillä Apple- tai Google-tilillä.",
+  "accountAndSyncDescriptionGoogle": "Synkronoi istunnot laitteiden välillä Google-tilillä.",
   "accountAndSyncTitle": "Tili ja synkronointi",
   "accountCloudReplaceCancel": "Pysy vieraana",
   "accountCloudReplaceContinue": "Jatka",
@@ -380,5 +380,7 @@
   "toolbarNext": "Seuraava",
   "toolbarPrevious": "Edellinen",
   "toolbarRotate": "Kierrä",
-  "undo": "Kumoa"
+  "undo": "Kumoa",
+  "privacyPolicy": "Tietosuojakäytäntö",
+  "privacyPolicyOpenError": "Tietosuojakäytäntöä ei voitu avata."
 }

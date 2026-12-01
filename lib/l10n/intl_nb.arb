@@ -1,7 +1,7 @@
 {
   "@@locale": "nb",
-  "accountAndSyncDescription": "Synkroniser økter mellom enheter. Web og iOS støtter Google- og Apple-pålogging; Android bruker Google.",
-  "accountAndSyncIntroMessage": "Bruk en konto for å synkronisere pusleøktene dine mellom enheter.\n\nWebversjonen og iOS støtter pålogging med Google og Apple. På Android bruker du Google-pålogging.",
+  "accountAndSyncDescription": "Synkroniser økter mellom enheter med Apple- eller Google-kontoen din.",
+  "accountAndSyncDescriptionGoogle": "Synkroniser økter mellom enheter med Google-kontoen din.",
   "accountAndSyncTitle": "Konto og synkronisering",
   "accountCloudReplaceCancel": "Forbli gjest",
   "accountCloudReplaceContinue": "Fortsett",
@@ -380,5 +380,7 @@
   "toolbarNext": "Neste",
   "toolbarPrevious": "Forrige",
   "toolbarRotate": "Roter",
-  "undo": "Angre"
+  "undo": "Angre",
+  "privacyPolicy": "Personvernerklæring",
+  "privacyPolicyOpenError": "Kunne ikke åpne personvernerklæringen."
 }

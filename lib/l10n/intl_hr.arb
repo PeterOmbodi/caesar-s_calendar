@@ -1,7 +1,7 @@
 {
   "@@locale": "hr",
-  "accountAndSyncDescription": "Sinkronizirajte sesije između uređaja. Web i iOS podržavaju prijavu putem Googlea i Applea; Android koristi Google.",
-  "accountAndSyncIntroMessage": "Upotrijebite račun za sinkronizaciju sesija slagalice između uređaja.\n\nWeb verzija i iOS podržavaju prijavu putem Googlea i Applea. Na Androidu upotrijebite Google prijavu.",
+  "accountAndSyncDescription": "Sinkronizirajte sesije između uređaja putem Apple ili Google računa.",
+  "accountAndSyncDescriptionGoogle": "Sinkronizirajte sesije između uređaja putem Google računa.",
   "accountAndSyncTitle": "Račun i sinkronizacija",
   "accountCloudReplaceCancel": "Ostani gost",
   "accountCloudReplaceContinue": "Nastavi",
@@ -380,5 +380,7 @@
   "toolbarNext": "Sljedeće",
   "toolbarPrevious": "Prethodno",
   "toolbarRotate": "Rotiraj",
-  "undo": "Poništi"
+  "undo": "Poništi",
+  "privacyPolicy": "Pravila privatnosti",
+  "privacyPolicyOpenError": "Nije moguće otvoriti pravila privatnosti."
 }

@@ -8,6 +8,7 @@ import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_displa
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_section_sheet.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_summary_button.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/app_check_status.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/legal_links.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/palette_swatches.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/store_links.dart';
 import 'package:caesar_puzzle/presentation/services/haptics_support.dart';
@@ -145,6 +146,16 @@ class CupertinoSettingsPanel extends StatelessWidget {
                           additionalInfo: Text(_languageName(state.localeCode)),
                           trailing: const CupertinoListTileChevron(),
                           onTap: () => _pickLanguage(context, state.localeCode),
+                        ),
+                      ],
+                    ),
+                    _InsetGroup(
+                      children: [
+                        CupertinoListTile(
+                          leading: const Icon(CupertinoIcons.lock_shield),
+                          title: Text(S.current.privacyPolicy),
+                          trailing: const CupertinoListTileChevron(),
+                          onTap: () => openPrivacyPolicy(context),
                         ),
                       ],
                     ),
