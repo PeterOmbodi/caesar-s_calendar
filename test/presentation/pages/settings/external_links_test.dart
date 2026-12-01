@@ -1,4 +1,4 @@
-import 'package:caesar_puzzle/presentation/pages/settings/widgets/legal_links.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/external_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -6,7 +6,6 @@ import 'package:caesar_puzzle/presentation/pages/achievements/achievements_scree
 import 'package:caesar_puzzle/presentation/pages/leaderboard/leaderboard_screen.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/bloc/public_profile_cubit.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_display.dart';
-import 'package:caesar_puzzle/presentation/pages/settings/widgets/legal_links.dart';
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
 import 'package:caesar_puzzle/presentation/widgets/confirm_dialog.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_switch.dart';
@@ -16,9 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-const _webVersionUri = 'https://peterombodi.github.io/caesar-s_calendar/';
 const _sectionGap = SizedBox(height: 28);
 
 class AccountSection extends StatefulWidget {
@@ -98,14 +95,6 @@ class _AccountSectionState extends State<AccountSection> {
     await cubit.deleteAccount();
   }
 
-  Future<void> _openWebVersion() async {
-    final didLaunch = await launchUrl(Uri.parse(_webVersionUri), mode: LaunchMode.externalApplication);
-    if (!mounted || didLaunch) {
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.current.accountOpenWebVersionError)));
-  }
-
   @override
   Widget build(final BuildContext context) {
     final auth = widget.auth;
@@ -139,18 +128,6 @@ class _AccountSectionState extends State<AccountSection> {
             padding: const EdgeInsets.only(top: 12),
             child: _Note(error, color: colors.bad),
           ),
-        _sectionGap,
-        InsetSection(
-          children: [
-            if (!kIsWeb)
-              InsetRow(icon: Icons.open_in_new, title: S.current.accountOpenWebVersion, onTap: _openWebVersion),
-            InsetRow(
-              icon: Icons.privacy_tip_outlined,
-              title: S.current.privacyPolicy,
-              onTap: () => openPrivacyPolicy(context),
-            ),
-          ],
-        ),
       ],
     );
   }

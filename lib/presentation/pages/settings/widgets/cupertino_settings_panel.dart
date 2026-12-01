@@ -8,7 +8,7 @@ import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_displa
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_section_sheet.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_summary_button.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/app_check_status.dart';
-import 'package:caesar_puzzle/presentation/pages/settings/widgets/legal_links.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/external_links.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/palette_swatches.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/store_links.dart';
 import 'package:caesar_puzzle/presentation/services/haptics_support.dart';
@@ -151,6 +151,13 @@ class CupertinoSettingsPanel extends StatelessWidget {
                     ),
                     _InsetGroup(
                       children: [
+                        if (!kIsWeb)
+                          CupertinoListTile(
+                            leading: const Icon(CupertinoIcons.globe),
+                            title: Text(S.current.accountOpenWebVersion),
+                            trailing: const CupertinoListTileChevron(),
+                            onTap: () => openWebVersion(context),
+                          ),
                         CupertinoListTile(
                           leading: const Icon(CupertinoIcons.lock_shield),
                           title: Text(S.current.privacyPolicy),

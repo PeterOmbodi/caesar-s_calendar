@@ -7,7 +7,7 @@ import 'package:caesar_puzzle/presentation/pages/settings/solution_indicator_dif
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_section_sheet.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_summary_button.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/app_check_status.dart';
-import 'package:caesar_puzzle/presentation/pages/settings/widgets/legal_links.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/external_links.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/palette_swatches.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/store_links.dart';
 import 'package:caesar_puzzle/presentation/services/haptics_support.dart';
@@ -152,6 +152,13 @@ class MaterialSettingsPanel extends StatelessWidget {
               const SizedBox(height: _sectionGap),
               InsetSection(
                 children: [
+                  if (!kIsWeb)
+                    ListTile(
+                      leading: const Icon(Icons.public),
+                      title: Text(S.current.accountOpenWebVersion),
+                      trailing: const Icon(Icons.open_in_new),
+                      onTap: () => openWebVersion(context),
+                    ),
                   ListTile(
                     leading: const Icon(Icons.privacy_tip_outlined),
                     title: Text(S.current.privacyPolicy),
