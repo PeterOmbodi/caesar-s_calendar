@@ -79,6 +79,7 @@ class SyncRunner {
     if (!_suspended || _running) {
       throw StateError('Exclusive sync requires a paused, idle SyncRunner.');
     }
+    if (await _auth.isSyncBlockedByAccountDeletion()) return;
 
     _status.setSyncing();
     try {
@@ -95,6 +96,12 @@ class SyncRunner {
     if (_running || _suspended) return;
     _running = true;
     try {
+      // After an interrupted account deletion, a sync would upload the deleted cloud data again.
+      if (await _auth.isSyncBlockedByAccountDeletion()) {
+        _pendingSync = false;
+        _pendingProfilePublish = false;
+        return;
+      }
       while (!_suspended && (_pendingSync || _pendingProfilePublish)) {
         final shouldSync = _pendingSync;
         final shouldPublishProfile = _pendingProfilePublish;

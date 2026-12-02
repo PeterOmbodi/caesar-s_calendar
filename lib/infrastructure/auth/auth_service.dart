@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:caesar_puzzle/application/contracts/leaderboard_repository.dart';
+import 'package:caesar_puzzle/infrastructure/auth/account_deletion.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/firebase/firebase_bootstrap.dart';
 import 'package:caesar_puzzle/infrastructure/firebase/firestore_paths.dart';
@@ -30,10 +31,15 @@ class AuthService {
   );
   static const _webPopupSignInTimeout = Duration(minutes: 2);
 
+  /// Offline Firestore writes wait for the server indefinitely; deletion reports a failure instead.
+  static const _cloudStepTimeout = Duration(seconds: 30);
+  static const _cloudCleanupTimeout = Duration(minutes: 2);
+
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final GoogleSignIn _google;
   final LeaderboardRepository _leaderboards;
+  final AccountDeletionMarker _deletionMarker = const SharedPreferencesAccountDeletionMarker();
 
   bool get isAvailable => FirebaseBootstrap.result?.enabled ?? false;
 
@@ -75,12 +81,13 @@ class AuthService {
       final result = await _auth.signInWithCredential(credential);
       await _ensureUserDoc();
       return Right(result);
-    } on FirebaseAuthException catch (e) {
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return Left(const AuthCanceledFailure());
       debugPrint('Google sign-in failed: $e');
-      return Left(AuthUnknownFailure(e.message ?? e.code));
+      return Left(AuthFailure.from(e));
     } catch (e) {
       debugPrint('Google sign-in failed: $e');
-      return Left(AuthUnknownFailure(e.toString()));
+      return Left(AuthFailure.from(e));
     }
   }
 
@@ -119,18 +126,15 @@ class AuthService {
       await _saveAppleName(result.user, appleCredential);
       await _ensureUserDoc();
       return Right(result);
-    } on FirebaseAuthException catch (e) {
-      debugPrint('Apple sign-in failed: $e');
-      return Left(AuthUnknownFailure(e.message ?? e.code));
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) {
         return Left(const AuthCanceledFailure());
       }
       debugPrint('Apple sign-in failed: $e');
-      return Left(AuthUnknownFailure(e.toString()));
+      return Left(AuthFailure.from(e));
     } catch (e) {
       debugPrint('Apple sign-in failed: $e');
-      return Left(AuthUnknownFailure(e.toString()));
+      return Left(AuthFailure.from(e));
     }
   }
 
@@ -177,26 +181,26 @@ class AuthService {
     }
   }
 
+  /// Deletes the signed-in account and its cloud data; see [AccountDeletionFlow] for the order and failure handling.
+  ///
+  /// Throws [AuthCanceledFailure] when the player cancels the identity check, other [AuthFailure]s otherwise.
   Future<void> deleteCurrentAccount() async {
     if (!isAvailable) {
       throw const AuthUnavailableFailure();
     }
+    await AccountDeletionFlow(steps: _FirebaseAccountDeletionSteps(this), marker: _deletionMarker).run();
+  }
 
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw const AuthUnavailableFailure('No signed-in user to delete');
-    }
+  /// UID whose deletion started but has not been completed locally.
+  Future<String?> pendingAccountDeletionUid() => _deletionMarker.read();
 
-    final providerKind = _providerKindForUser(user);
-    if (providerKind != null && !user.isAnonymous) {
-      await _reauthenticate(user, providerKind);
-    }
+  Future<void> clearPendingAccountDeletion() => _deletionMarker.clear();
 
-    // Cloud data first: once the user is deleted, security rules reject the cleanup.
-    // A failed cleanup stops the deletion, so the player can retry instead of losing access to the data.
-    await _deleteCloudData(user.uid);
-    await user.delete();
-    await _signOutProviderSessions();
+  /// Sync must not run for an account whose cloud data is being deleted, or it would upload the data again.
+  Future<bool> isSyncBlockedByAccountDeletion() async {
+    final uid = currentUser?.uid;
+    if (uid == null) return false;
+    return await _deletionMarker.read() == uid;
   }
 
   Future<void> _ensureUserDoc() async {
@@ -231,37 +235,45 @@ class AuthService {
     return null;
   }
 
-  AuthProviderKind? _providerKindForUser(final User user) {
-    for (final profile in user.providerData) {
-      switch (profile.providerId) {
-        case 'apple.com':
-          return AuthProviderKind.apple;
-        case 'google.com':
-          return AuthProviderKind.google;
+  Future<AccountReauthentication> _reauthenticateForDeletion(final User user) async {
+    final providerIds = {for (final profile in user.providerData) profile.providerId};
+    try {
+      if (providerIds.contains(appleProviderId)) {
+        if (kIsWeb) throw const AccountDeletionUnsupportedFailure();
+        // Native Apple flow: the result carries a fresh authorization code needed to revoke the Apple token.
+        final result = await user.reauthenticateWithProvider(AppleAuthProvider());
+        return AccountReauthentication(
+          uid: result.user?.uid ?? user.uid,
+          appleAuthorizationCode: result.additionalUserInfo?.authorizationCode,
+        );
       }
+      if (providerIds.contains(googleProviderId)) {
+        final UserCredential result;
+        if (kIsWeb) {
+          final provider = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
+          result = await user.reauthenticateWithPopup(provider).timeout(_webPopupSignInTimeout);
+        } else {
+          result = await user.reauthenticateWithCredential(await _reauthenticateWithGoogle());
+        }
+        return AccountReauthentication(uid: result.user?.uid ?? user.uid);
+      }
+      return AccountReauthentication(uid: user.uid);
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) throw const AuthCanceledFailure();
+      rethrow;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-mismatch' || e.code == 'auth/user-mismatch') throw const AccountDeletionWrongUserFailure();
+      if (_isCanceledReauthentication(e)) throw const AuthCanceledFailure();
+      rethrow;
     }
-    return null;
   }
 
-  Future<void> _reauthenticate(final User user, final AuthProviderKind providerKind) async {
-    if (kIsWeb) {
-      await _reauthenticateOnWeb(user, providerKind);
-      return;
-    }
-    final credential = switch (providerKind) {
-      AuthProviderKind.google => await _reauthenticateWithGoogle(),
-      AuthProviderKind.apple => await _reauthenticateWithApple(),
-    };
-    await user.reauthenticateWithCredential(credential);
-  }
-
-  Future<void> _reauthenticateOnWeb(final User user, final AuthProviderKind providerKind) async {
-    final provider = switch (providerKind) {
-      AuthProviderKind.google => GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'}),
-      AuthProviderKind.apple => AppleAuthProvider(),
-    };
-    await user.reauthenticateWithPopup(provider);
-  }
+  static bool _isCanceledReauthentication(final FirebaseAuthException e) => switch (e.code) {
+    'canceled' || 'cancelled' || 'web-context-canceled' || 'web-context-cancelled' => true,
+    'popup-closed-by-user' || 'auth/popup-closed-by-user' => true,
+    'cancelled-popup-request' || 'auth/cancelled-popup-request' => true,
+    _ => e.message?.toLowerCase().contains('canceled the authorization') ?? false,
+  };
 
   Future<AuthCredential> _reauthenticateWithGoogle() async {
     await _initializeGoogle();
@@ -274,35 +286,32 @@ class AuthService {
     return GoogleAuthProvider.credential(idToken: auth.idToken);
   }
 
-  Future<AuthCredential> _reauthenticateWithApple() async {
-    final appleCredential = await SignInWithApple.getAppleIDCredential(
-      scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
-    );
-    return OAuthProvider(
-      'apple.com',
-    ).credential(idToken: appleCredential.identityToken, accessToken: appleCredential.authorizationCode);
-  }
-
+  /// Reads go to the server: a cached snapshot could miss documents and report a partial cleanup as complete.
   Future<void> _deleteCloudData(final String uid) async {
     await _deleteCollection(FirestorePaths.userSessions(uid));
     await _deleteCollection(FirestorePaths.userConfigs(uid));
     await _deleteCollection(FirestorePaths.userSolvedSolutions(uid));
     await _deleteCollection('${FirestorePaths.userDoc(uid)}/solutionCounts');
     await _deleteCollection(FirestorePaths.userAssists(uid));
-    await _leaderboards.deleteAll(uid);
-    await _firestore.doc(FirestorePaths.userDoc(uid)).delete().catchError((_) {});
+    await _leaderboards.deleteAll(uid).timeout(_cloudCleanupTimeout);
+    // Deleting a missing document succeeds, so a retry after a partial cleanup is safe.
+    await _firestore.doc(FirestorePaths.userDoc(uid)).delete().timeout(_cloudStepTimeout);
   }
 
   Future<void> _deleteCollection(final String path) async {
     while (true) {
-      final snapshot = await _firestore.collection(path).limit(200).get();
+      final snapshot = await _firestore
+          .collection(path)
+          .limit(200)
+          .get(const GetOptions(source: Source.server))
+          .timeout(_cloudStepTimeout);
       if (snapshot.docs.isEmpty) return;
 
       final batch = _firestore.batch();
       for (final doc in snapshot.docs) {
         batch.delete(doc.reference);
       }
-      await batch.commit();
+      await batch.commit().timeout(_cloudStepTimeout);
     }
   }
 
@@ -316,6 +325,43 @@ class AuthService {
       // Provider session cleanup should not hide account deletion success.
     }
   }
+}
+
+final class _FirebaseAccountDeletionSteps implements AccountDeletionSteps {
+  _FirebaseAccountDeletionSteps(this._service);
+
+  final AuthService _service;
+
+  User get _user => _service._auth.currentUser ?? (throw const AuthUnavailableFailure('No signed-in user to delete'));
+
+  @override
+  String? get currentUid => _service._auth.currentUser?.uid;
+
+  @override
+  Set<String> get providerIds => {
+    for (final profile in _service._auth.currentUser?.providerData ?? const <UserInfo>[]) profile.providerId,
+  };
+
+  /// FlutterFire revokes Apple tokens only on Apple platforms; Web needs a server-side revoke (not implemented yet).
+  @override
+  bool get canRevokeAppleAccess =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+
+  @override
+  Future<AccountReauthentication> reauthenticate() => _service._reauthenticateForDeletion(_user);
+
+  @override
+  Future<void> deleteCloudData(final String uid) => _service._deleteCloudData(uid);
+
+  @override
+  Future<void> revokeAppleAccess(final String authorizationCode) =>
+      _service._auth.revokeTokenWithAuthorizationCode(authorizationCode);
+
+  @override
+  Future<void> deleteAuthUser() => _user.delete();
+
+  @override
+  Future<void> signOutProviderSessions() => _service._signOutProviderSessions();
 }
 
 // Minimal Either to avoid extra dependency.

@@ -15,14 +15,16 @@ void main() {
   late _Auth auth;
   late _Sync sync;
   late _Runner runner;
+  late _History history;
 
-  AuthCubit cubit() => AuthCubit(auth, _History(), sync, PuzzleHistoryUseCase(_History()), runner);
+  AuthCubit cubit() => AuthCubit(auth, history, sync, PuzzleHistoryUseCase(history), runner);
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     auth = _Auth();
     sync = _Sync();
     runner = _Runner();
+    history = _History();
   });
 
   test('a failed cloud-data check after sign-in signs out before any sync', () async {
@@ -34,7 +36,7 @@ void main() {
 
     expect(auth.signOutCount, 1);
     expect(runner.exclusiveSyncs, 0);
-    expect(authCubit.state.errorMessage, isNotNull);
+    expect(authCubit.state.failure, isNotNull);
     expect((await SharedPreferences.getInstance()).getString('last_cloud_uid'), isNull);
     await authCubit.close();
   });
@@ -69,6 +71,122 @@ void main() {
     expect(runner.paused, isFalse);
     await authCubit.close();
   });
+
+  test('canceling the provider dialog during sign-in shows nothing', () async {
+    auth.signInResult = const Left(AuthCanceledFailure());
+    final authCubit = cubit();
+    await pumpEventQueue();
+
+    await authCubit.signInWithGoogle();
+
+    expect(authCubit.state.failure, isNull);
+    expect(authCubit.state.isLoading, isFalse);
+    await authCubit.close();
+  });
+
+  group('account deletion', () {
+    Future<AuthCubit> signedIn() async {
+      SharedPreferences.setMockInitialValues({'last_cloud_uid': 'u1'});
+      auth.user = _User();
+      final authCubit = cubit();
+      await pumpEventQueue();
+      return authCubit;
+    }
+
+    test('canceling the identity check keeps the account, local data and no error', () async {
+      final authCubit = await signedIn();
+      auth.deleteErrors.add(const AuthCanceledFailure());
+
+      await authCubit.deleteAccount();
+
+      expect(authCubit.state.user, isNotNull);
+      expect(authCubit.state.isLoading, isFalse);
+      expect(authCubit.state.failure, isNull);
+      expect(history.clearCount, 0);
+      expect((await SharedPreferences.getInstance()).getString('last_cloud_uid'), 'u1');
+      expect(runner.paused, isFalse);
+      await authCubit.close();
+    });
+
+    for (final failure in [
+      const AccountDeletionFailure(AccountDeletionStage.cloudCleanup),
+      const AccountDeletionFailure(AccountDeletionStage.appleRevoke),
+      const AccountDeletionFailure(AccountDeletionStage.authDeletion),
+    ]) {
+      test('a ${failure.stage.name} failure is shown and is not reported as a deletion', () async {
+        final authCubit = await signedIn();
+        auth.deleteErrors.add(failure);
+
+        await authCubit.deleteAccount();
+
+        expect(authCubit.state.user, isNotNull);
+        expect(authCubit.state.isLoading, isFalse);
+        expect(authCubit.state.failure, same(failure));
+        expect(history.clearCount, 0);
+        expect(auth.pendingUid, 'u1', reason: 'sync stays blocked until deletion finishes');
+        await authCubit.close();
+      });
+    }
+
+    test('deleting again after a failure finishes and clears the local profile', () async {
+      final authCubit = await signedIn();
+      auth.deleteErrors.add(const AccountDeletionFailure(AccountDeletionStage.appleRevoke));
+      await authCubit.deleteAccount();
+
+      await authCubit.deleteAccount();
+
+      expect(auth.deleteCount, 2);
+      expect(authCubit.state.user, isNull);
+      expect(authCubit.state.failure, isNull);
+      expect(history.clearCount, 1);
+      expect(auth.pendingUid, isNull);
+      expect((await SharedPreferences.getInstance()).getString('last_cloud_uid'), isNull);
+      await authCubit.close();
+    });
+
+    test('a local cleanup failure after the account is gone is reported, not hidden', () async {
+      final authCubit = await signedIn();
+      history.clearError = StateError('locked');
+
+      await authCubit.deleteAccount();
+
+      expect(
+        authCubit.state.failure,
+        isA<AccountDeletionFailure>().having((final f) => f.stage, 'stage', AccountDeletionStage.localCleanup),
+      );
+      expect(auth.pendingUid, 'u1', reason: 'the next launch retries the local cleanup');
+      await authCubit.close();
+    });
+
+    test('launching after an interrupted deletion keeps sync off and asks to finish it', () async {
+      SharedPreferences.setMockInitialValues({'last_cloud_uid': 'u1'});
+      auth
+        ..user = _User()
+        ..pendingUid = 'u1';
+
+      final authCubit = cubit();
+      await pumpEventQueue();
+
+      expect(authCubit.state.user, isNotNull);
+      expect(authCubit.state.failure, isA<AccountDeletionIncompleteFailure>());
+      expect(runner.exclusiveSyncs, 0);
+      expect(history.clearCount, 0);
+      await authCubit.close();
+    });
+
+    test('launching signed out after a deletion clears the leftover local profile', () async {
+      SharedPreferences.setMockInitialValues({'last_cloud_uid': 'u1'});
+      auth.pendingUid = 'u1';
+
+      final authCubit = cubit();
+      await pumpEventQueue();
+
+      expect(history.clearCount, 1);
+      expect(auth.pendingUid, isNull);
+      expect((await SharedPreferences.getInstance()).getString('last_cloud_uid'), isNull);
+      await authCubit.close();
+    });
+  });
 }
 
 class _Auth implements AuthService {
@@ -85,8 +203,11 @@ class _Auth implements AuthService {
   @override
   Stream<User?> userChanges() => _changes.stream;
 
+  Either<AuthFailure, UserCredential>? signInResult;
+
   @override
   Future<Either<AuthFailure, UserCredential>> signInWithGoogle() async {
+    if (signInResult case final result?) return result;
     user = _User();
     return Right(_Credential());
   }
@@ -95,6 +216,31 @@ class _Auth implements AuthService {
   Future<void> signOut() async {
     signOutCount++;
     user = null;
+  }
+
+  String? pendingUid;
+  final deleteErrors = <Object>[];
+  int deleteCount = 0;
+
+  /// Mirrors [AccountDeletionFlow]: the marker is written before cloud cleanup, so later failures leave it set.
+  @override
+  Future<void> deleteCurrentAccount() async {
+    deleteCount++;
+    if (deleteErrors.isNotEmpty) {
+      final error = deleteErrors.removeAt(0);
+      if (error is! AuthCanceledFailure) pendingUid = user?.uid;
+      throw error;
+    }
+    pendingUid = user?.uid;
+    user = null;
+  }
+
+  @override
+  Future<String?> pendingAccountDeletionUid() async => pendingUid;
+
+  @override
+  Future<void> clearPendingAccountDeletion() async {
+    pendingUid = null;
   }
 
   @override
@@ -132,11 +278,17 @@ class _Sync implements SyncService {
 }
 
 class _History implements PuzzleHistoryRepository {
+  int clearCount = 0;
+  Object? clearError;
+
   @override
   Future<bool> hasAnyLocalSessions() async => true;
 
   @override
-  Future<void> clearLocalData() async {}
+  Future<void> clearLocalData() async {
+    if (clearError case final error?) throw error;
+    clearCount++;
+  }
 
   @override
   dynamic noSuchMethod(final Invocation invocation) => super.noSuchMethod(invocation);

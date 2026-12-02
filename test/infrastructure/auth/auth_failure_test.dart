@@ -6,36 +6,53 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('authFailureFromWebPopupError', () {
-    test('explains that pop-ups may need to be allowed when the browser blocks the sign-in window', () {
+    test('reports a blocked sign-in window as a popup failure', () {
       final failure = authFailureFromWebPopupError(FirebaseAuthException(code: 'popup-blocked'));
 
       expect(failure, isA<AuthPopupFailure>());
-      expect(failure.message, contains('Allow pop-ups'));
-      expect(failure.message, contains('browser settings'));
-      expect(failure.message, isNot(contains('Safari')));
     });
 
-    test('uses the same guidance when the popup closes before sign-in completes', () {
+    test('treats a popup closed before sign-in completes the same way', () {
       final failure = authFailureFromWebPopupError(FirebaseAuthException(code: 'popup-closed-by-user'));
 
       expect(failure, isA<AuthPopupFailure>());
-      expect(failure.message, contains('Allow pop-ups'));
     });
 
-    test('uses the same guidance when waiting for the popup times out', () {
+    test('treats a popup that times out the same way', () {
       final failure = authFailureFromWebPopupError(TimeoutException('Timed out waiting for sign-in popup'));
 
       expect(failure, isA<AuthPopupFailure>());
-      expect(failure.message, contains('Allow pop-ups'));
     });
 
-    test('keeps unknown Firebase errors unchanged', () {
-      final failure = authFailureFromWebPopupError(
-        FirebaseAuthException(code: 'network-request-failed', message: 'Network error'),
-      );
+    test('classifies other Firebase errors and keeps them as the cause', () {
+      final error = FirebaseAuthException(code: 'network-request-failed', message: 'Network error');
+
+      final failure = authFailureFromWebPopupError(error);
+
+      expect(failure, isA<AuthNetworkFailure>());
+      expect(failure.cause, same(error));
+    });
+  });
+
+  group('AuthFailure.from', () {
+    test('passes auth failures through unchanged', () {
+      const failure = AccountDeletionWrongUserFailure();
+
+      expect(AuthFailure.from(failure), same(failure));
+    });
+
+    test('recognises network errors', () {
+      expect(AuthFailure.from(TimeoutException('slow')), isA<AuthNetworkFailure>());
+      expect(AuthFailure.from(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable')), isA<AuthNetworkFailure>());
+    });
+
+    test('wraps anything else as unknown with the original cause', () {
+      final error = StateError('boom');
+
+      final failure = AuthFailure.from(error);
 
       expect(failure, isA<AuthUnknownFailure>());
-      expect(failure.message, 'Network error');
+      expect(failure.cause, same(error));
     });
   });
 }
