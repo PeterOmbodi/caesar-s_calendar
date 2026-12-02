@@ -2,10 +2,7 @@ import 'package:caesar_puzzle/generated/l10n.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 
 extension AuthFailureMessage on AuthFailure {
-  /// Localized text for the player, or null when nothing should be shown.
-  ///
-  /// The switch is exhaustive over the sealed [AuthFailure]: a new failure type does not compile until it has a
-  /// message here.
+  /// Null when nothing should be shown.
   String? localizedMessage(final S s) => switch (this) {
     AuthCanceledFailure() => null,
     AuthUnavailableFailure() => s.authErrorUnavailable,

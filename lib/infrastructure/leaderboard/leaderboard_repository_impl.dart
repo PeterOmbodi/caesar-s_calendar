@@ -54,7 +54,7 @@ class LeaderboardRepositoryImpl implements LeaderboardRepository {
   Future<void> deleteAll(final String uid) async {
     // Profile first: later publishes are rejected, earlier ones' entries are found below.
     await _profile(uid).delete();
-    // From the server: a cached result could miss entries and leave them public after account deletion.
+    // A cached result could miss entries and leave them public.
     final own = await _ownEntries(uid).get(const GetOptions(source: Source.server));
     await _inBatches([for (final doc in own.docs) doc.reference], (final batch, final ref) => batch.delete(ref));
   }

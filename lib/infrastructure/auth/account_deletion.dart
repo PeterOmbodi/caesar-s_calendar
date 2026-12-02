@@ -5,29 +5,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 const appleProviderId = 'apple.com';
 const googleProviderId = 'google.com';
 
-/// Result of the fresh sign-in that authorizes deletion.
 final class AccountReauthentication {
   const AccountReauthentication({required this.uid, this.appleAuthorizationCode});
 
   final String uid;
 
-  /// Single-use code from Apple, valid for a few minutes; required to revoke Sign in with Apple access.
+  /// Single-use and short-lived, so every attempt needs a fresh one.
   final String? appleAuthorizationCode;
 }
 
-/// Platform operations used by [AccountDeletionFlow].
 abstract interface class AccountDeletionSteps {
   String? get currentUid;
 
   Set<String> get providerIds;
 
-  /// Whether Sign in with Apple access can be revoked from this client.
   bool get canRevokeAppleAccess;
 
-  /// Throws [AuthCanceledFailure] when the player cancels and [AccountDeletionWrongUserFailure] for another account.
+  /// Throws [AuthCanceledFailure] or [AccountDeletionWrongUserFailure] without side effects.
   Future<AccountReauthentication> reauthenticate();
 
-  /// Must tolerate already missing data, so a retry can finish an interrupted cleanup.
+  /// Must succeed when data is already gone, so a retry can finish.
   Future<void> deleteCloudData(final String uid);
 
   Future<void> revokeAppleAccess(final String authorizationCode);
@@ -37,7 +34,7 @@ abstract interface class AccountDeletionSteps {
   Future<void> signOutProviderSessions();
 }
 
-/// Persists the UID whose deletion has started, so sync cannot upload the deleted data again.
+/// Blocks sync for a UID whose deletion has started, so deleted data is not uploaded again.
 abstract interface class AccountDeletionMarker {
   Future<String?> read();
 
@@ -66,10 +63,7 @@ final class SharedPreferencesAccountDeletionMarker implements AccountDeletionMar
   }
 }
 
-/// Deletes the signed-in account: reauthentication, cloud data, Apple revoke, then the Firebase Auth user.
-///
-/// Every failure is reported as an [AuthFailure]; nothing after a failed step runs, so the account survives and a
-/// retry starts again with a fresh reauthentication. The local profile is cleared by the caller afterwards.
+/// Stops at the first failed step and keeps the account; a retry starts with a fresh reauthentication.
 final class AccountDeletionFlow {
   const AccountDeletionFlow({required this.steps, required this.marker});
 
@@ -88,7 +82,7 @@ final class AccountDeletionFlow {
     final appleCode = revokesApple ? _requireAppleCode(confirmed) : null;
 
     await _guard(AccountDeletionStage.preparation, () => marker.write(uid));
-    // Cloud data first: once the user is deleted, security rules reject the cleanup.
+    // Security rules reject cleanup once the Auth user is deleted.
     await _guard(AccountDeletionStage.cloudCleanup, () => steps.deleteCloudData(uid));
     if (appleCode != null) {
       final code = appleCode;
@@ -99,7 +93,7 @@ final class AccountDeletionFlow {
     try {
       await steps.signOutProviderSessions();
     } catch (e) {
-      // The account is gone; a stale provider session must not turn that into a failure.
+      // The account is already deleted.
       debugPrint('Provider sign-out after account deletion failed: $e');
     }
   }

@@ -38,7 +38,7 @@ void main() {
   });
 
   test('messages are translated, not English fallbacks', () async {
-    // Messages follow the most recently loaded locale, so English is captured before switching.
+    // Messages follow the last loaded locale.
     final en = await S.load(const Locale('en'));
     final english = [for (final failure in shown) failure.localizedMessage(en)];
 

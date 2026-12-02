@@ -96,7 +96,7 @@ class SyncRunner {
     if (_running || _suspended) return;
     _running = true;
     try {
-      // After an interrupted account deletion, a sync would upload the deleted cloud data again.
+      // Would re-upload data of an interrupted account deletion.
       if (await _auth.isSyncBlockedByAccountDeletion()) {
         _pendingSync = false;
         _pendingProfilePublish = false;

@@ -31,7 +31,7 @@ class AuthService {
   );
   static const _webPopupSignInTimeout = Duration(minutes: 2);
 
-  /// Offline Firestore writes wait for the server indefinitely; deletion reports a failure instead.
+  /// Offline Firestore writes otherwise wait for the server indefinitely.
   static const _cloudStepTimeout = Duration(seconds: 30);
   static const _cloudCleanupTimeout = Duration(minutes: 2);
 
@@ -181,9 +181,7 @@ class AuthService {
     }
   }
 
-  /// Deletes the signed-in account and its cloud data; see [AccountDeletionFlow] for the order and failure handling.
-  ///
-  /// Throws [AuthCanceledFailure] when the player cancels the identity check, other [AuthFailure]s otherwise.
+  /// Throws [AuthCanceledFailure] when the player cancels; see [AccountDeletionFlow].
   Future<void> deleteCurrentAccount() async {
     if (!isAvailable) {
       throw const AuthUnavailableFailure();
@@ -191,12 +189,10 @@ class AuthService {
     await AccountDeletionFlow(steps: _FirebaseAccountDeletionSteps(this), marker: _deletionMarker).run();
   }
 
-  /// UID whose deletion started but has not been completed locally.
   Future<String?> pendingAccountDeletionUid() => _deletionMarker.read();
 
   Future<void> clearPendingAccountDeletion() => _deletionMarker.clear();
 
-  /// Sync must not run for an account whose cloud data is being deleted, or it would upload the data again.
   Future<bool> isSyncBlockedByAccountDeletion() async {
     final uid = currentUser?.uid;
     if (uid == null) return false;
@@ -240,7 +236,7 @@ class AuthService {
     try {
       if (providerIds.contains(appleProviderId)) {
         if (kIsWeb) throw const AccountDeletionUnsupportedFailure();
-        // Native Apple flow: the result carries a fresh authorization code needed to revoke the Apple token.
+        // Returns the fresh authorization code required for revoke.
         final result = await user.reauthenticateWithProvider(AppleAuthProvider());
         return AccountReauthentication(
           uid: result.user?.uid ?? user.uid,
@@ -286,7 +282,7 @@ class AuthService {
     return GoogleAuthProvider.credential(idToken: auth.idToken);
   }
 
-  /// Reads go to the server: a cached snapshot could miss documents and report a partial cleanup as complete.
+  /// Server reads: a cached snapshot could miss documents.
   Future<void> _deleteCloudData(final String uid) async {
     await _deleteCollection(FirestorePaths.userSessions(uid));
     await _deleteCollection(FirestorePaths.userConfigs(uid));
@@ -294,7 +290,6 @@ class AuthService {
     await _deleteCollection('${FirestorePaths.userDoc(uid)}/solutionCounts');
     await _deleteCollection(FirestorePaths.userAssists(uid));
     await _leaderboards.deleteAll(uid).timeout(_cloudCleanupTimeout);
-    // Deleting a missing document succeeds, so a retry after a partial cleanup is safe.
     await _firestore.doc(FirestorePaths.userDoc(uid)).delete().timeout(_cloudStepTimeout);
   }
 
@@ -342,7 +337,7 @@ final class _FirebaseAccountDeletionSteps implements AccountDeletionSteps {
     for (final profile in _service._auth.currentUser?.providerData ?? const <UserInfo>[]) profile.providerId,
   };
 
-  /// FlutterFire revokes Apple tokens only on Apple platforms; Web needs a server-side revoke (not implemented yet).
+  /// FlutterFire revokes Apple tokens only on Apple platforms.
   @override
   bool get canRevokeAppleAccess =>
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);

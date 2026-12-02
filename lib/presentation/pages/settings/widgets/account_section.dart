@@ -134,7 +134,7 @@ class _AccountSectionState extends State<AccountSection> {
   }
 }
 
-/// Matches the provider that account deletion asks to confirm: Apple first, because its token must be revoked.
+/// Apple first, as in the deletion flow: its token must be revoked.
 String? _providerLabel(final User? user) {
   final providerIds = {for (final profile in user?.providerData ?? const <UserInfo>[]) profile.providerId};
   if (providerIds.contains('apple.com')) return 'Apple';

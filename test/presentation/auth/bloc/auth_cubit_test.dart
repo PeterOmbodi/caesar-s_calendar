@@ -222,7 +222,7 @@ class _Auth implements AuthService {
   final deleteErrors = <Object>[];
   int deleteCount = 0;
 
-  /// Mirrors [AccountDeletionFlow]: the marker is written before cloud cleanup, so later failures leave it set.
+  /// As in [AccountDeletionFlow], failures after reauthentication leave the marker set.
   @override
   Future<void> deleteCurrentAccount() async {
     deleteCount++;

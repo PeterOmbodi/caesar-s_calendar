@@ -43,7 +43,10 @@ void main() {
 
     test('recognises network errors', () {
       expect(AuthFailure.from(TimeoutException('slow')), isA<AuthNetworkFailure>());
-      expect(AuthFailure.from(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable')), isA<AuthNetworkFailure>());
+      expect(
+        AuthFailure.from(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable')),
+        isA<AuthNetworkFailure>(),
+      );
     });
 
     test('wraps anything else as unknown with the original cause', () {

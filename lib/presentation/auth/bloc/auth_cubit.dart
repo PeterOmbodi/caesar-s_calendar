@@ -132,8 +132,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Cancelling the identity check leaves the account and data untouched without an error. Any other failure keeps
-  /// the player signed in with a message; deleting again retries from a fresh identity check.
   Future<void> deleteAccount() async {
     emit(state.copyWith(isLoading: true, failure: null));
     try {
@@ -153,17 +151,17 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Returns true when an interrupted deletion decides the launch state.
+  /// True when an interrupted deletion decides the launch state.
   Future<bool> _resumeInterruptedDeletion(final User? currentUser) async {
     final pendingUid = await _auth.pendingAccountDeletionUid();
     if (pendingUid == null) return false;
     if (currentUser == null) {
-      // The account was deleted (or the player signed out) before local data was cleared.
+      // Deleted, or signed out, before local data was cleared.
       await _finishLocalDeletion();
       return false;
     }
     if (currentUser.uid != pendingUid) {
-      // Another account has since signed in and its transition already replaced the local profile.
+      // Another account's sign-in already replaced the local profile.
       await _auth.clearPendingAccountDeletion();
       return false;
     }
@@ -202,7 +200,6 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _handleAuthResult(final Either<AuthFailure, UserCredential> result) async {
     await result.fold(
       (final failure) async {
-        // Closing the provider's dialog is a choice, not an error.
         emit(state.copyWith(isLoading: false, failure: failure is AuthCanceledFailure ? null : failure));
       },
       (_) async {

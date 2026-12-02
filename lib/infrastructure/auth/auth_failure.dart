@@ -2,19 +2,17 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// Why an auth operation failed. Carries no player-facing text: the presentation layer maps each case to a
-/// localized message, and the sealed hierarchy makes that mapping exhaustive.
+/// No player-facing text here; see `AuthFailureMessage`.
 sealed class AuthFailure {
   const AuthFailure([this.cause]);
 
-  /// Wraps any error; [AuthFailure]s pass through unchanged.
   factory AuthFailure.from(final Object error) => switch (error) {
     final AuthFailure failure => failure,
     _ when _isNetworkError(error) => AuthNetworkFailure(error),
     _ => AuthUnknownFailure(error),
   };
 
-  /// Diagnostic detail for logs; never shown to the player.
+  /// For logs only.
   final Object? cause;
 
   @override
@@ -30,17 +28,15 @@ enum AuthProviderKind {
   final String label;
 }
 
-/// Firebase is disabled or the provider is not supported on this platform.
+/// Firebase is off or the provider is unsupported on this platform.
 final class AuthUnavailableFailure extends AuthFailure {
   const AuthUnavailableFailure([super.cause]);
 }
 
-/// The player closed the provider's dialog; nothing is shown.
 final class AuthCanceledFailure extends AuthFailure {
   const AuthCanceledFailure();
 }
 
-/// The browser blocked or closed the sign-in popup.
 final class AuthPopupFailure extends AuthFailure {
   const AuthPopupFailure([super.cause]);
 }
@@ -60,7 +56,7 @@ final class AuthAccountSwitchRequiredFailure extends AuthFailure {
   final AuthCredential? credential;
 }
 
-/// Step of account deletion that failed. Stages up to [preparation] leave everything untouched.
+/// Stages up to [preparation] leave everything untouched.
 enum AccountDeletionStage { reauthentication, preparation, cloudCleanup, appleRevoke, authDeletion, localCleanup }
 
 final class AccountDeletionFailure extends AuthFailure {
@@ -69,17 +65,16 @@ final class AccountDeletionFailure extends AuthFailure {
   final AccountDeletionStage stage;
 }
 
-/// The provider confirmed a different account than the one being deleted.
 final class AccountDeletionWrongUserFailure extends AuthFailure {
   const AccountDeletionWrongUserFailure();
 }
 
-/// Sign in with Apple access cannot be revoked on this platform, so deletion is refused before anything changes.
+/// Apple access cannot be revoked on this platform; nothing is changed.
 final class AccountDeletionUnsupportedFailure extends AuthFailure {
   const AccountDeletionUnsupportedFailure();
 }
 
-/// A previous deletion stopped after cloud data was removed; sync stays off until the deletion is finished.
+/// Sync stays off until the interrupted deletion is finished.
 final class AccountDeletionIncompleteFailure extends AuthFailure {
   const AccountDeletionIncompleteFailure();
 }
