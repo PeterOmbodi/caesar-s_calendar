@@ -1,14 +1,11 @@
 name: Clean up race rooms
-# Dry runs are marked in the run title, so a real (non-dry) run is easy to find in the Actions list.
+# Rules, setup and recovery: docs/firebase/race-account-cleanup.md
 run-name: Clean up race rooms${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && ' (dry run)' || '' }}
 
-# Spark-only cleanup of inactive race rooms (RTDB only). No Cloud Functions, Cloud Run, Cloud Scheduler,
-# billing or Auth lookups. A failed run exits nonzero, so GitHub's normal failure notification applies.
-# Rules and limits: docs/firebase/race-account-cleanup.md.
 on:
   schedule:
-    - cron: '17 3 * * *' # 03:17 UTC daily, from the default branch
-  workflow_dispatch: # manual recovery; untick dry_run for a real pass
+    - cron: '17 3 * * *'
+  workflow_dispatch:
     inputs:
       dry_run:
         description: Only report what would be deleted (no writes)
@@ -38,9 +35,9 @@ jobs:
           node-version: 22
       - run: npm ci --prefix tool/race_cleanup --no-audit --no-fund
       - run: npm run build --prefix tool/race_cleanup
-      # Scheduled runs have no inputs, so DRY_RUN is false there.
       - run: node tool/cleanup_rooms.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+          # Scheduled runs have no inputs, so this is false and the run deletes.
           DRY_RUN: ${{ inputs.dry_run == true }}

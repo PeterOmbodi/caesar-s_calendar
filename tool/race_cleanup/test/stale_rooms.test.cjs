@@ -1,6 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {readRooms, withRetry, MAX_ROOMS} = require('../lib/rooms.js');
+const {readRooms, MAX_ROOMS} = require('../lib/rooms.js');
+const {withRetry, Deadline, CleanupError} = require('../lib/runtime.js');
 const {cleanupStaleRooms, isStale, lastActivity} = require('../lib/stale_rooms.js');
 const {database, room} = require('./fake_database.cjs');
 
@@ -126,12 +127,12 @@ test('pool limits: exactly MAX_ROOMS passes; one more or too many bytes fails vi
 
   const over = database(many(MAX_ROOMS + 1));
   await assert.rejects(run(over), (e) => e.code === 'scan-limit-exceeded');
-  await assert.rejects(readRooms(over), /limit/i);
+  await assert.rejects(readRooms(over, new Deadline()), /limits/i);
   assert.equal(Object.keys(over.rooms).length, MAX_ROOMS + 1);
   assert.equal(over.transactions, 0);
 
   const big = database({AAAAA: {...idle(25), blob: 'x'.repeat(8 * 1024 * 1024)}});
-  await assert.rejects(run(big), /limit/i);
+  await assert.rejects(run(big), /limits/i);
   assert.equal(big.transactions, 0);
 });
 
@@ -151,4 +152,20 @@ test('bounded retries recover transient failure and reject persistent failure', 
   attempts = 0;
   await assert.rejects(withRetry(async () => {attempts++; throw Error('persistent');}, {sleep}), /persistent/);
   assert.equal(attempts, 3);
+});
+
+test('errors marked not retryable fail at once', async () => {
+  let attempts = 0;
+  await assert.rejects(withRetry(async () => {attempts++; throw new CleanupError('scan-limit-exceeded', 'x', false);},
+    {sleep: async () => {}}), (e) => e.code === 'scan-limit-exceeded');
+  assert.equal(attempts, 1);
+});
+
+test('the run budget stops further transactions once it is spent', async () => {
+  let clock = 0;
+  const deadline = new Deadline(100, {now: () => clock});
+  const db = database({AAAAA: idle(25), BBBBB: idle(25), CCCCC: idle(25)});
+  db.beforeTransaction = () => {clock += 60;};
+  await assert.rejects(run(db, {deadline}), (e) => e.code === 'deadline-exceeded' && e.retryable === false);
+  assert.deepEqual(Object.keys(db.rooms), ['CCCCC']);
 });

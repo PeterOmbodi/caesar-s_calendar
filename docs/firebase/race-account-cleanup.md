@@ -1,58 +1,47 @@
-# Task 3 — existing daily room cleanup
+# Race room cleanup
 
-Simplified 2026-12-03 at the owner's request. This supersedes both the Functions design and the expanded Spark orphan sweep. Use the existing daily cleanup of inactive rooms. No Blaze, Functions, Auth user lookups, separate per-account room cleanup or new monitoring system.
+Race rooms live in Firebase Realtime Database (RTDB). The GitHub Actions workflow `Clean up race rooms` (`.github/workflows/cleanup-rooms.yml`) deletes inactive rooms. It runs on Firebase Spark with the Admin SDK and RTDB access only.
 
-## Scope and implementation status
+## Rules
 
-Implemented locally on 2026-12-03; not committed, not merged, nothing run against production.
+A room is deleted when either holds:
 
-- `tool/race_cleanup/` keeps only the inactive-room cleanup: `src/rooms.ts` (bounded read, limits, per-call timeout, retries, error codes), `src/stale_rooms.ts` (rules and transactional deletion), `src/job.ts` (config, one run, nonzero exit on failure). The orphan stage, Admin Auth calls, the Auth-emulator suite and the daily check script were removed. Dependencies unchanged: pinned `firebase-admin` 13.6.0 (RTDB only), `typescript` 5.9.3.
-- `tool/cleanup_rooms.mjs` is the CLI; `.github/workflows/cleanup-rooms.yml` installs/builds only `tool/race_cleanup`, keeps cron `17 3 * * *` and `workflow_dispatch` with dry run (dry runs are titled "… (dry run)"). `firebase.json` unchanged (the emulator test uses the default RTDB port 9000).
-- The untracked `functions/` directory from the cancelled variant is not referenced and was left for the owner to remove (with its two `.gitignore` lines).
-- Client: unchanged room-disappearance fixes in `RaceRoomCubit` (closed room stops progress timer and late writes). `accountDeleteMessage` unchanged.
+- more than 24 hours since its last activity and no player is shown online;
+- more than 7 days since its last activity, even if a player is still shown online (a stuck flag).
 
-The cleanup service account needs only the existing RTDB access. Never expose Admin credentials in the client, repository or logs.
+Activity is the latest of the room's `createdAt` (reset when a race starts), `startAt`, `firstFinishAt` and each player's `joinedAt`, `lastSeen`, `finishedAt`, `gaveUpAt`, `outAt`, `board.at`. These are inactivity thresholds, not a maximum room age: any player's activity postpones deletion. Deleting an account does not delete its race records; they go with the room.
 
-## Existing retention rules to verify
+The whole room is deleted, including every player's UID, nickname, device ID, board and results. Each deletion is a transaction that rechecks the current room: if it was replaced (different `hostUid` or `createdAt`) or became active since the scan, it is kept. A room deleted meanwhile is not recreated.
 
-- No online players and more than 24 hours since the last activity: eligible for deletion.
-- More than seven days since the last activity: eligible even with a stuck online flag.
-- Activity includes the room and player timestamps already used by `lastActivity`.
-- These are **inactivity thresholds**. They are neither an absolute maximum room age nor a deadline measured from account deletion. Another player's activity can extend the room's lifetime.
-- Remove the entire eligible room, including UID, nickname, device identifier, board and results. Recheck current activity and room identity inside a transaction; never delete an active/replaced room using an old snapshot.
+## Schedule and configuration
 
-Do not add Auth lookup, orphan-user scanning or a separate deletion queue. Existing client leave/close remains best effort; no new cross-room account cleanup is needed for this task.
+- Cron `17 3 * * *` (03:17 UTC daily) from the default branch; manual `workflow_dispatch` with **dry run** checked by default. Dry runs are titled "Clean up race rooms (dry run)". GitHub may delay or skip scheduled runs.
+- Secret `FIREBASE_SERVICE_ACCOUNT` (service account JSON with RTDB read/write) and variable `FIREBASE_DATABASE_URL`. Credentials stay in GitHub secrets only.
+- `STALE_HOURS` (default 24) changes the first threshold; `DRY_RUN=true` reports without writing.
+- Code: `tool/race_cleanup/src` — `rooms.ts` (room model, limits, read), `stale_rooms.ts` (rules, deletion), `runtime.ts` (time limits, retries, error codes), `job.ts` (configuration, one run); CLI `tool/cleanup_rooms.mjs`.
 
-## Schedule and errors
+## Limits and errors
 
-Retain `17 3 * * *` — 03:17 UTC daily — and manual `workflow_dispatch` with dry run. The scheduled workflow must be on the default branch and enabled. Preserve nonzero exit on errors and normal GitHub Actions failure notifications. Do not add a heartbeat service, a mandatory daily human SLA check or new paid infrastructure.
+- At most 500 rooms and 8 MiB per read. A larger pool fails the run without deleting anything.
+- Each remote call is limited to 30 s, and the whole run to 4 minutes (the workflow stops at 5).
+- Transient failures (network, call timeout) get up to 3 attempts. Pool limit, configuration errors and a spent run budget fail at once.
+- A failed run logs `race_cleanup_job_failed {code}` and exits 1, so GitHub sends its usual failure notification. A successful run logs `race_stale_scan {rooms, stale, deleted, dryRun}` and `race_cleanup_job_completed {dryRun}`. Logs never contain UIDs or credentials.
 
-A job scheduled daily does not mean every room is removed within 24 hours. Eligibility depends on inactivity; actual deletion also depends on a successful run. Do not promise immediate room removal after deleting an account, or removal in the first scheduled pass after that deletion.
+## Local checks
 
-## Error behaviour
+From the repository root:
 
-Every remote call is bounded to 30 s (the Admin RTDB client otherwise waits forever when unreachable); a run makes 3 attempts with 1 s / 2 s backoff (worst case ≈ 93 s, inside the 5-minute workflow timeout). Limits: 500 rooms / 8 MiB, overflow fails visibly without writes (`scan-limit-exceeded`). Logs: `race_stale_scan {rooms, stale, deleted, dryRun}`, `race_cleanup_job_completed {dryRun}`; on failure `race_cleanup_retry`, `race_cleanup_job_failed {code}` and exit 1. Logs carry codes and counts only.
+```sh
+npm ci --prefix tool/race_cleanup && npm test --prefix tool/race_cleanup
+firebase emulators:exec --project demo-race-cleanup --only database 'npm run test:emulator --prefix tool/race_cleanup'
+```
 
-## Minimal verification
+The emulator test uses a throwaway key and the `demo-` project; it never touches production.
 
-Reuse the existing stale-cleanup tests. Check:
+## Recovery
 
-1. Active/fresh rooms survive.
-2. Offline rooms idle for more than 24 hours are removed.
-3. A stuck online flag does not preserve a room idle for more than seven days.
-4. A room that becomes active or is replaced between scan and transaction survives.
-5. Dry run writes nothing; errors are visible; rerun is safe.
+1. Open the failed run and read the `code` in `race_cleanup_job_failed`: `invalid-config` (secret/variable), `timeout` or a network code (RTDB unavailable), `deadline-exceeded` (run too slow), `scan-limit-exceeded` (pool larger than the limits), or a permission error.
+2. Fix the cause. Do not raise limits without checking why the pool grew.
+3. Actions → "Clean up race rooms" → Run workflow on the default branch with dry run, check the counts, then run again with dry run unchecked.
 
-Use local tests or a disposable RTDB emulator for deletion checks. Auth and Functions emulators are unnecessary for this task. Historical orphan/Functions test totals do not prove the simplified release path passed; run the affected stale/job tests after removing the orphan stage.
-
-Local results 2026-12-03 (Linux VM, Node 22, dependencies from the owner's `npm ci`): `npm test --prefix tool/race_cleanup` — **23/23 passed**, strict TypeScript build clean. Covered: fresh/active rooms kept; offline > 24 h removed, 23 h kept; online flag defers, stuck online > 7 days removed; another player's recent activity keeps a month-old room; every activity timestamp counts; replaced or re-activated room survives the transaction; concurrently deleted room not recreated; dry run performs no transactions; failed write visible and rerun safe; pool limits; timeouts/retries; config and CLI exit code. A real Admin SDK run against an unreachable database failed with `timeout` after retries and exited 1. **Not run here:** the RTDB-emulator test `test/emulator.cjs` (no Firebase CLI) — run with `firebase emulators:exec --project demo-race-cleanup --only database 'npm run test:emulator --prefix tool/race_cleanup'`; Flutter tests/analyze (no FVM).
-
-Before release, verify one successful non-dry run of the intended workflow on the default branch and inspect the summary. Do not run deletion against real data solely to satisfy this check without the owner's instruction. Manual recovery after a failure is the existing workflow dry run followed by a reviewed non-dry run after fixing the cause.
-
-## UI and privacy policy
-
-Describe race records as temporary room data removed with inactive rooms under the rules above. Do not claim that deleting the Auth account anonymizes remaining UID/nickname/device data; do not promise an account-triggered cleanup that no longer exists.
-
-No policy change is needed: published sections 6 and 8 already say that started rooms are removed by the daily cleanup of inactive rooms and that race records go with the room, not with account deletion.
-
-This is a simplified storage/cleanup approach, not a certification that all Apple account-deletion requirements are met. Task 2 (Auth/Firestore/local deletion and Apple token revocation) remains separate. The observed App Review rejection was 4.3(a); it did not request a new room-cleanup subsystem.
+Missed runs need nothing special: the next successful run deletes every room that is inactive by then.
