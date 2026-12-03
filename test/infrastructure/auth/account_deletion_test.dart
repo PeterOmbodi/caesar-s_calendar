@@ -20,7 +20,8 @@ void main() {
       await flow().run();
 
       expect(steps.calls, ['reauthenticate', 'deleteCloudData:u1', 'revoke:code-1', 'deleteAuthUser', 'signOut']);
-      expect(marker.uid, 'u1');
+      expect(marker.progress?.uid, 'u1');
+      expect(marker.progress?.authDeleted, isTrue);
     });
 
     test('canceled identity check changes nothing', () async {
@@ -29,7 +30,7 @@ void main() {
       await expectLater(flow().run(), throwsA(isA<AuthCanceledFailure>()));
 
       expect(steps.calls, ['reauthenticate']);
-      expect(marker.uid, isNull);
+      expect(marker.progress, isNull);
     });
 
     test('a different confirmed account changes nothing', () async {
@@ -38,7 +39,7 @@ void main() {
       await expectLater(flow().run(), throwsA(isA<AccountDeletionWrongUserFailure>()));
 
       expect(steps.calls, ['reauthenticate']);
-      expect(marker.uid, isNull);
+      expect(marker.progress, isNull);
     });
 
     test('a user-mismatch from the provider changes nothing', () async {
@@ -55,7 +56,7 @@ void main() {
       await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.reauthentication)));
 
       expect(steps.calls, ['reauthenticate']);
-      expect(marker.uid, isNull);
+      expect(marker.progress, isNull);
     });
 
     test('a failed cloud cleanup keeps the account and a retry finishes the deletion', () async {
@@ -63,7 +64,8 @@ void main() {
 
       await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.cloudCleanup)));
       expect(steps.calls, ['reauthenticate', 'deleteCloudData:u1']);
-      expect(marker.uid, 'u1', reason: 'sync must stay blocked for partially deleted data');
+      expect(marker.progress?.uid, 'u1', reason: 'sync must stay blocked for partially deleted data');
+      expect(marker.progress?.authDeleted, isFalse);
 
       steps.calls.clear();
       await flow().run();
@@ -76,6 +78,7 @@ void main() {
 
       await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.appleRevoke)));
       expect(steps.calls, ['reauthenticate', 'deleteCloudData:u1', 'revoke:code-1']);
+      expect(marker.progress?.authDeleted, isFalse);
 
       steps.calls.clear();
       await flow().run();
@@ -89,6 +92,7 @@ void main() {
       await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.authDeletion)));
       expect(steps.calls.last, 'deleteAuthUser');
       expect(steps.calls, isNot(contains('signOut')));
+      expect(marker.progress?.authDeleted, isFalse);
 
       steps.calls.clear();
       await flow().run();
@@ -102,16 +106,25 @@ void main() {
       await expectLater(flow().run(), throwsA(isA<AccountDeletionUnsupportedFailure>()));
 
       expect(steps.calls, isEmpty);
-      expect(marker.uid, isNull);
+      expect(marker.progress, isNull);
     });
 
     test('a failed marker write stops before cloud data is deleted', () async {
-      marker.writeError = StateError('disk full');
+      marker.startError = StateError('disk full');
 
       await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.preparation)));
 
       expect(steps.calls, ['reauthenticate']);
     });
+  });
+
+  test('a marker update failure after the Auth user is gone does not fail the deletion', () async {
+    marker.markError = StateError('disk full');
+
+    await flow().run();
+
+    expect(steps.calls, ['reauthenticate', 'deleteCloudData:u1', 'deleteAuthUser', 'signOut']);
+    expect(marker.progress?.authDeleted, isFalse);
   });
 
   group('Google account', () {
@@ -220,20 +233,27 @@ class _Steps implements AccountDeletionSteps {
 }
 
 class _Marker implements AccountDeletionMarker {
-  String? uid;
-  Object? writeError;
+  AccountDeletionProgress? progress;
+  Object? startError;
+  Object? markError;
 
   @override
-  Future<String?> read() async => uid;
+  Future<AccountDeletionProgress?> read() async => progress;
 
   @override
-  Future<void> write(final String uid) async {
-    if (writeError case final error?) throw error;
-    this.uid = uid;
+  Future<void> start(final String uid) async {
+    if (startError case final error?) throw error;
+    progress = AccountDeletionProgress(uid: uid);
+  }
+
+  @override
+  Future<void> markAuthDeleted(final String uid) async {
+    if (markError case final error?) throw error;
+    progress = AccountDeletionProgress(uid: uid, authDeleted: true);
   }
 
   @override
   Future<void> clear() async {
-    uid = null;
+    progress = null;
   }
 }

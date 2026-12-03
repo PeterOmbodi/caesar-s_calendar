@@ -153,18 +153,19 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// True when an interrupted deletion decides the launch state.
   Future<bool> _resumeInterruptedDeletion(final User? currentUser) async {
-    final pendingUid = await _auth.pendingAccountDeletionUid();
-    if (pendingUid == null) return false;
-    if (currentUser == null) {
-      // Deleted, or signed out, before local data was cleared.
-      await _finishLocalDeletion();
+    final pending = await _auth.pendingAccountDeletion();
+    if (pending == null) return false;
+    if (pending.authDeleted) {
+      if (currentUser == null) {
+        await _finishLocalDeletion();
+      } else {
+        // Another account's sign-in already replaced the local profile.
+        await _auth.clearPendingAccountDeletion();
+      }
       return false;
     }
-    if (currentUser.uid != pendingUid) {
-      // Another account's sign-in already replaced the local profile.
-      await _auth.clearPendingAccountDeletion();
-      return false;
-    }
+    // The account still exists: keep its local data and the marker until deletion is finished.
+    if (currentUser?.uid != pending.uid) return false;
     emit(
       state.copyWith(
         user: currentUser,
@@ -242,7 +243,14 @@ class AuthCubit extends Cubit<AuthState> {
     }
     await _setLastCloudUid(uid);
     await _syncRunner.runExclusiveSync();
-    emit(state.copyWith(isLoading: false, failure: null, pendingCloudReplace: null));
+    final deletionPending = (await _auth.pendingAccountDeletion())?.uid == uid;
+    emit(
+      state.copyWith(
+        isLoading: false,
+        failure: deletionPending ? const AccountDeletionIncompleteFailure() : null,
+        pendingCloudReplace: null,
+      ),
+    );
   }
 
   Future<void> _prepareLocalDataForSignedInUser(final String uid) async {

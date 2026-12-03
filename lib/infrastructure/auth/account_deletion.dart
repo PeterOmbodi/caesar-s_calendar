@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,11 +36,22 @@ abstract interface class AccountDeletionSteps {
   Future<void> signOutProviderSessions();
 }
 
+final class AccountDeletionProgress {
+  const AccountDeletionProgress({required this.uid, this.authDeleted = false});
+
+  final String uid;
+
+  /// Until then the account may still exist, so its local profile must be kept.
+  final bool authDeleted;
+}
+
 /// Blocks sync for a UID whose deletion has started, so deleted data is not uploaded again.
 abstract interface class AccountDeletionMarker {
-  Future<String?> read();
+  Future<AccountDeletionProgress?> read();
 
-  Future<void> write(final String uid);
+  Future<void> start(final String uid);
+
+  Future<void> markAuthDeleted(final String uid);
 
   Future<void> clear();
 }
@@ -49,11 +62,30 @@ final class SharedPreferencesAccountDeletionMarker implements AccountDeletionMar
   static const _key = 'pending_account_deletion_uid';
 
   @override
-  Future<String?> read() async => (await SharedPreferences.getInstance()).getString(_key);
+  Future<AccountDeletionProgress?> read() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    if (raw == null) return null;
+    try {
+      if (jsonDecode(raw) case {'uid': final String uid, 'authDeleted': final bool authDeleted}) {
+        return AccountDeletionProgress(uid: uid, authDeleted: authDeleted);
+      }
+    } on FormatException {
+      // Earlier builds stored the bare UID.
+    }
+    return AccountDeletionProgress(uid: raw);
+  }
 
   @override
-  Future<void> write(final String uid) async {
-    final saved = await (await SharedPreferences.getInstance()).setString(_key, uid);
+  Future<void> start(final String uid) => _write(AccountDeletionProgress(uid: uid));
+
+  @override
+  Future<void> markAuthDeleted(final String uid) => _write(AccountDeletionProgress(uid: uid, authDeleted: true));
+
+  Future<void> _write(final AccountDeletionProgress progress) async {
+    final saved = await (await SharedPreferences.getInstance()).setString(
+      _key,
+      jsonEncode({'uid': progress.uid, 'authDeleted': progress.authDeleted}),
+    );
     if (!saved) throw StateError('Account deletion marker was not saved');
   }
 
@@ -81,7 +113,7 @@ final class AccountDeletionFlow {
     if (confirmed.uid != uid) throw const AccountDeletionWrongUserFailure();
     final appleCode = revokesApple ? _requireAppleCode(confirmed) : null;
 
-    await _guard(AccountDeletionStage.preparation, () => marker.write(uid));
+    await _guard(AccountDeletionStage.preparation, () => marker.start(uid));
     // Security rules reject cleanup once the Auth user is deleted.
     await _guard(AccountDeletionStage.cloudCleanup, () => steps.deleteCloudData(uid));
     if (appleCode != null) {
@@ -90,10 +122,15 @@ final class AccountDeletionFlow {
     }
     await _guard(AccountDeletionStage.authDeletion, steps.deleteAuthUser);
 
+    // The account is already deleted, so these failures are only logged; the caller clears local data next.
+    try {
+      await marker.markAuthDeleted(uid);
+    } catch (e) {
+      debugPrint('Account deletion marker not updated: $e');
+    }
     try {
       await steps.signOutProviderSessions();
     } catch (e) {
-      // The account is already deleted.
       debugPrint('Provider sign-out after account deletion failed: $e');
     }
   }

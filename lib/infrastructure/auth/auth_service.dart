@@ -189,14 +189,14 @@ class AuthService {
     await AccountDeletionFlow(steps: _FirebaseAccountDeletionSteps(this), marker: _deletionMarker).run();
   }
 
-  Future<String?> pendingAccountDeletionUid() => _deletionMarker.read();
+  Future<AccountDeletionProgress?> pendingAccountDeletion() => _deletionMarker.read();
 
   Future<void> clearPendingAccountDeletion() => _deletionMarker.clear();
 
   Future<bool> isSyncBlockedByAccountDeletion() async {
     final uid = currentUser?.uid;
     if (uid == null) return false;
-    return await _deletionMarker.read() == uid;
+    return (await _deletionMarker.read())?.uid == uid;
   }
 
   Future<void> _ensureUserDoc() async {
