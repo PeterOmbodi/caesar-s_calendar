@@ -153,6 +153,96 @@ void main() {
     });
   });
 
+  group('AccountDeletionRecovery', () {
+    late AccountDeletionRecovery recovery;
+    var resets = 0;
+
+    Future<void> reset() async {
+      resets++;
+    }
+
+    setUp(() {
+      recovery = AccountDeletionRecovery(marker);
+      resets = 0;
+    });
+
+    test('nothing to do without a marker', () async {
+      expect(await recovery.onLaunch(null), isA<NoInterruptedAccountDeletion>());
+    });
+
+    test('a deleted Auth user without a session needs local cleanup', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true);
+
+      expect(
+        await recovery.onLaunch(null),
+        isA<AccountDeletionLocalCleanupPending>().having((final p) => p.uid, 'uid', 'u1'),
+      );
+    });
+
+    test('another signed-in account clears a finished marker', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true);
+
+      expect(await recovery.onLaunch('u2'), isA<NoInterruptedAccountDeletion>());
+      expect(marker.progress, isNull);
+    });
+
+    test('an account that may still exist keeps its marker when signed out or replaced', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1');
+
+      expect(await recovery.onLaunch(null), isA<NoInterruptedAccountDeletion>());
+      expect(await recovery.onLaunch('u2'), isA<NoInterruptedAccountDeletion>());
+      expect(marker.progress?.uid, 'u1');
+    });
+
+    test('the same account signed in again is unfinished', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1');
+
+      expect(await recovery.onLaunch('u1'), isA<AccountDeletionUnfinished>());
+    });
+
+    test('finishing locally resets the profile, then clears the marker', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true);
+
+      await recovery.finishLocally('u1', reset);
+
+      expect(resets, 1);
+      expect(marker.progress, isNull);
+    });
+
+    test('a failed reset records the Auth-deleted stage so the next launch retries', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1');
+
+      await expectLater(
+        recovery.finishLocally('u1', () async => throw StateError('locked')),
+        throwsA(isA<AccountDeletionFailure>().having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isTrue)),
+      );
+      expect(marker.progress?.authDeleted, isTrue);
+    });
+
+    test('a failed reset with an unsaved stage promises no relaunch cleanup', () async {
+      marker
+        ..progress = const AccountDeletionProgress(uid: 'u1')
+        ..markError = StateError('disk full');
+
+      await expectLater(
+        recovery.finishLocally('u1', () async => throw StateError('locked')),
+        throwsA(isA<AccountDeletionFailure>().having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isFalse)),
+      );
+    });
+
+    test('a marker that cannot be removed is a failure, not a silent success', () async {
+      marker
+        ..progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true)
+        ..clearError = StateError('not removed');
+
+      await expectLater(
+        recovery.finishLocally('u1', reset),
+        throwsA(isA<AccountDeletionFailure>().having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isTrue)),
+      );
+      expect(marker.progress?.authDeleted, isTrue);
+    });
+  });
+
   test('without a signed-in user nothing runs', () async {
     steps.uid = null;
 
@@ -252,8 +342,11 @@ class _Marker implements AccountDeletionMarker {
     progress = AccountDeletionProgress(uid: uid, authDeleted: true);
   }
 
+  Object? clearError;
+
   @override
   Future<void> clear() async {
+    if (clearError case final error?) throw error;
     progress = null;
   }
 }

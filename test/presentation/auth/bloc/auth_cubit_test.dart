@@ -298,11 +298,16 @@ class _Auth implements AuthService {
     user = null;
   }
 
-  AccountDeletionProgress? pending;
+  /// The real recovery protocol over an in-memory marker.
+  final marker = _MemoryMarker();
+  late final _recovery = AccountDeletionRecovery(marker);
   bool flowRecordsAuthDeleted = true;
-  Object? markError;
   final deleteErrors = <Object>[];
   int deleteCount = 0;
+
+  AccountDeletionProgress? get pending => marker.progress;
+  set pending(final AccountDeletionProgress? value) => marker.progress = value;
+  set markError(final Object? error) => marker.markError = error;
 
   /// As in [AccountDeletionFlow], failures after reauthentication leave the marker set.
   @override
@@ -318,18 +323,14 @@ class _Auth implements AuthService {
   }
 
   @override
-  Future<void> markAccountDeletionAuthDeleted(final String uid) async {
-    if (markError case final error?) throw error;
-    pending = AccountDeletionProgress(uid: uid, authDeleted: true);
-  }
+  Future<InterruptedAccountDeletion> interruptedAccountDeletion() => _recovery.onLaunch(user?.uid);
 
   @override
-  Future<AccountDeletionProgress?> pendingAccountDeletion() async => pending;
+  Future<void> finishAccountDeletionLocally(final String uid, final Future<void> Function() resetLocalProfile) =>
+      _recovery.finishLocally(uid, resetLocalProfile);
 
   @override
-  Future<void> clearPendingAccountDeletion() async {
-    pending = null;
-  }
+  Future<bool> isAccountDeletionPendingFor(final String uid) => _recovery.isPendingFor(uid);
 
   @override
   dynamic noSuchMethod(final Invocation invocation) => super.noSuchMethod(invocation);
@@ -403,4 +404,28 @@ class _Runner implements SyncRunner {
 
   @override
   dynamic noSuchMethod(final Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MemoryMarker implements AccountDeletionMarker {
+  AccountDeletionProgress? progress;
+  Object? markError;
+
+  @override
+  Future<AccountDeletionProgress?> read() async => progress;
+
+  @override
+  Future<void> start(final String uid) async {
+    progress = AccountDeletionProgress(uid: uid);
+  }
+
+  @override
+  Future<void> markAuthDeleted(final String uid) async {
+    if (markError case final error?) throw error;
+    progress = AccountDeletionProgress(uid: uid, authDeleted: true);
+  }
+
+  @override
+  Future<void> clear() async {
+    progress = null;
+  }
 }

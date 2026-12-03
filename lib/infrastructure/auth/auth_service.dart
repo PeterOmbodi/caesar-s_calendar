@@ -19,8 +19,11 @@ class AuthService {
     required this._firestore,
     required final GoogleSignIn googleSignIn,
     required this._leaderboards,
+    required final AccountDeletionMarker deletionMarker,
   }) : _auth = firebaseAuth,
-       _google = googleSignIn;
+       _google = googleSignIn,
+       _deletionMarker = deletionMarker,
+       _deletionRecovery = AccountDeletionRecovery(deletionMarker);
 
   static const _googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 
@@ -39,7 +42,8 @@ class AuthService {
   final FirebaseFirestore _firestore;
   final GoogleSignIn _google;
   final LeaderboardRepository _leaderboards;
-  final AccountDeletionMarker _deletionMarker = const SharedPreferencesAccountDeletionMarker();
+  final AccountDeletionMarker _deletionMarker;
+  final AccountDeletionRecovery _deletionRecovery;
 
   bool get isAvailable => FirebaseBootstrap.result?.enabled ?? false;
 
@@ -189,16 +193,17 @@ class AuthService {
     await AccountDeletionFlow(steps: _FirebaseAccountDeletionSteps(this), marker: _deletionMarker).run();
   }
 
-  Future<AccountDeletionProgress?> pendingAccountDeletion() => _deletionMarker.read();
+  Future<InterruptedAccountDeletion> interruptedAccountDeletion() => _deletionRecovery.onLaunch(currentUser?.uid);
 
-  Future<void> markAccountDeletionAuthDeleted(final String uid) => _deletionMarker.markAuthDeleted(uid);
+  /// Call after [deleteCurrentAccount]; see [AccountDeletionRecovery.finishLocally].
+  Future<void> finishAccountDeletionLocally(final String uid, final Future<void> Function() resetLocalProfile) =>
+      _deletionRecovery.finishLocally(uid, resetLocalProfile);
 
-  Future<void> clearPendingAccountDeletion() => _deletionMarker.clear();
+  Future<bool> isAccountDeletionPendingFor(final String uid) => _deletionRecovery.isPendingFor(uid);
 
   Future<bool> isSyncBlockedByAccountDeletion() async {
     final uid = currentUser?.uid;
-    if (uid == null) return false;
-    return (await _deletionMarker.read())?.uid == uid;
+    return uid != null && await _deletionRecovery.isPendingFor(uid);
   }
 
   Future<void> _ensureUserDoc() async {

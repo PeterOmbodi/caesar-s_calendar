@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:caesar_puzzle/application/contracts/puzzle_history_repository.dart';
 import 'package:caesar_puzzle/application/puzzle_history_use_case.dart';
+import 'package:caesar_puzzle/infrastructure/auth/account_deletion.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -134,20 +134,13 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> deleteAccount() async {
-    final uid = _auth.currentUser?.uid;
     emit(state.copyWith(isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() async {
+        final uid = _auth.currentUser?.uid;
+        if (uid == null) throw const AuthUnavailableFailure('No signed-in user to delete');
         await _auth.deleteCurrentAccount();
-        try {
-          await _finishLocalDeletion();
-        } catch (e) {
-          throw AccountDeletionFailure(
-            AccountDeletionStage.localCleanup,
-            cause: e,
-            retriedOnLaunch: await _recordAuthDeleted(uid),
-          );
-        }
+        await _auth.finishAccountDeletionLocally(uid, _clearDeletedProfile);
       });
       emit(state.copyWith(user: null, isLoading: false, failure: null));
     } on AuthCanceledFailure {
@@ -159,46 +152,27 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// True when an interrupted deletion decides the launch state.
   Future<bool> _resumeInterruptedDeletion(final User? currentUser) async {
-    final pending = await _auth.pendingAccountDeletion();
-    if (pending == null) return false;
-    if (pending.authDeleted) {
-      if (currentUser == null) {
-        await _finishLocalDeletion();
-      } else {
-        // Another account's sign-in already replaced the local profile.
-        await _auth.clearPendingAccountDeletion();
-      }
-      return false;
-    }
-    // The account still exists: keep its local data and the marker until deletion is finished.
-    if (currentUser?.uid != pending.uid) return false;
-    emit(
-      state.copyWith(
-        user: currentUser,
-        isLoading: false,
-        failure: const AccountDeletionIncompleteFailure(),
-      ),
-    );
-    return true;
-  }
-
-  /// The flow's own update may have failed; without it the next launch keeps the data of a deleted account.
-  Future<bool> _recordAuthDeleted(final String? uid) async {
-    if (uid == null) return false;
-    try {
-      await _auth.markAccountDeletionAuthDeleted(uid);
-      return true;
-    } catch (e) {
-      debugPrint('Account deletion marker not updated: $e');
-      return false;
+    switch (await _auth.interruptedAccountDeletion()) {
+      case NoInterruptedAccountDeletion():
+        return false;
+      case AccountDeletionLocalCleanupPending(:final uid):
+        await _auth.finishAccountDeletionLocally(uid, _clearDeletedProfile);
+        return false;
+      case AccountDeletionUnfinished():
+        emit(
+          state.copyWith(
+            user: currentUser,
+            isLoading: false,
+            failure: const AccountDeletionIncompleteFailure(),
+          ),
+        );
+        return true;
     }
   }
 
-  /// The marker is cleared last, so a failure here is retried on the next launch.
-  Future<void> _finishLocalDeletion() async {
+  Future<void> _clearDeletedProfile() async {
     await _resetLocalProfile();
     await _clearLastCloudUid();
-    await _auth.clearPendingAccountDeletion();
   }
 
   Future<void> _runWithSyncPaused(final Future<void> Function() action) async {
@@ -261,7 +235,7 @@ class AuthCubit extends Cubit<AuthState> {
     }
     await _setLastCloudUid(uid);
     await _syncRunner.runExclusiveSync();
-    final deletionPending = (await _auth.pendingAccountDeletion())?.uid == uid;
+    final deletionPending = await _auth.isAccountDeletionPendingFor(uid);
     emit(
       state.copyWith(
         isLoading: false,
