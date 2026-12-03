@@ -91,6 +91,10 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
 
   /// Tells the others how many pieces are on the board, at most once a second.
   void reportProgress(final int placed) {
+    // A room deleted by the server cleanup (or a place lost) takes no more progress: no timer is restarted.
+    if (!_isInOpenRoom) {
+      return;
+    }
     _pendingPlaced = placed;
     if (_progressTimer == null) {
       _sendProgress();
@@ -148,9 +152,17 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
     }
   }
 
+  bool get _isInOpenRoom =>
+      !_hasLeft && !isClosed && state.phase == RaceRoomPhase.open && state.room?.player(uid ?? '') != null;
+
   // A retry that outlives Race again would write the last round's result into the new one.
   bool _isStillRound(final int? round) =>
-      !_hasLeft && !isClosed && state.room?.round == round && state.room?.status != RaceRoomStatus.lobby;
+      !_hasLeft &&
+      !isClosed &&
+      state.phase == RaceRoomPhase.open &&
+      state.room != null &&
+      state.room?.round == round &&
+      state.room?.status != RaceRoomStatus.lobby;
 
   Future<void> rematch() => _run((final code, final room) => _repository.rematch(code, round: room.round + 1));
 
@@ -183,6 +195,11 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
       _progressTimer?.cancel();
       _progressTimer = null;
       _sentPlaced = null;
+      _pendingPlaced = null;
+    }
+    if (room == null || room.player(uid ?? '') == null) {
+      _progressTimer?.cancel();
+      _progressTimer = null;
       _pendingPlaced = null;
     }
     final wasHost = state.room?.hostUid == uid;
@@ -248,7 +265,7 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
   void _sendProgress() {
     final code = state.code;
     final placed = _pendingPlaced;
-    if (code == null || placed == null || placed == _sentPlaced) {
+    if (code == null || placed == null || placed == _sentPlaced || !_isInOpenRoom) {
       return;
     }
     _sentPlaced = placed;
@@ -263,7 +280,7 @@ class RaceRoomCubit extends Cubit<RaceRoomState> {
     try {
       await _repository.leave(code);
     } on RaceRoomException {
-      // The room is left behind; it frees itself when the connection drops or after two hours.
+      // The server cleanup job removes abandoned rooms; there is no client-side expiry timer.
     }
   }
 }

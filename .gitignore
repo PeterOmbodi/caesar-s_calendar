@@ -67,3 +67,8 @@ setup.sh
 # dart compile js dependency list
 web/*.js.deps
 /android/build/
+
+# Race cleanup job (tool/race_cleanup) build output and emulator state
+tool/race_cleanup/node_modules/
+tool/race_cleanup/lib/
+.firebase/
