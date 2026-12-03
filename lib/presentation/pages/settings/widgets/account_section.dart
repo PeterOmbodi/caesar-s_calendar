@@ -1,6 +1,7 @@
 import 'package:caesar_puzzle/application/leaderboard/nickname_generator.dart';
 import 'package:caesar_puzzle/generated/l10n.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_status.dart';
+import 'package:caesar_puzzle/presentation/auth/auth_failure_message.dart';
 import 'package:caesar_puzzle/presentation/auth/bloc/auth_cubit.dart';
 import 'package:caesar_puzzle/presentation/pages/achievements/achievements_screen.dart';
 import 'package:caesar_puzzle/presentation/pages/leaderboard/leaderboard_screen.dart';
@@ -105,7 +106,7 @@ class _AccountSectionState extends State<AccountSection> {
     final publicProfile = context.watch<PublicProfileCubit>().state;
     final syncError = publicProfile.syncStatus.lastError;
     final errors = [
-      auth.errorMessage,
+      auth.failure?.localizedMessage(S.current),
       publicProfile.errorMessage,
       if (syncError != null) S.current.accountSyncLastError(syncError),
     ].nonNulls;
@@ -133,15 +134,11 @@ class _AccountSectionState extends State<AccountSection> {
   }
 }
 
+/// Apple first, as in the deletion flow: its token must be revoked.
 String? _providerLabel(final User? user) {
-  for (final profile in user?.providerData ?? const <UserInfo>[]) {
-    switch (profile.providerId) {
-      case 'google.com':
-        return 'Google';
-      case 'apple.com':
-        return 'Apple';
-    }
-  }
+  final providerIds = {for (final profile in user?.providerData ?? const <UserInfo>[]) profile.providerId};
+  if (providerIds.contains('apple.com')) return 'Apple';
+  if (providerIds.contains('google.com')) return 'Google';
   return null;
 }
 

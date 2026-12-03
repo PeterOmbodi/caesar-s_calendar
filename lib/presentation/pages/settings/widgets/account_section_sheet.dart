@@ -36,7 +36,7 @@ Future<void> showAccountSectionSheet(
             p.isAvailable != n.isAvailable ||
             p.user?.uid != n.user?.uid ||
             p.isLoading != n.isLoading ||
-            p.errorMessage != n.errorMessage ||
+            p.failure != n.failure ||
             p.pendingCloudReplace != n.pendingCloudReplace,
         builder: (final context, final auth) => AccountSection(auth: auth),
       ),

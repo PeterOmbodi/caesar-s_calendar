@@ -2,10 +2,21 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 
+/// No player-facing text here; see `AuthFailureMessage`.
 sealed class AuthFailure {
-  const AuthFailure(this.message);
+  const AuthFailure([this.cause]);
 
-  final String message;
+  factory AuthFailure.from(final Object error) => switch (error) {
+    final AuthFailure failure => failure,
+    _ when _isNetworkError(error) => AuthNetworkFailure(error),
+    _ => AuthUnknownFailure(error),
+  };
+
+  /// For logs only.
+  final Object? cause;
+
+  @override
+  String toString() => cause == null ? '$runtimeType' : '$runtimeType($cause)';
 }
 
 enum AuthProviderKind {
@@ -17,44 +28,77 @@ enum AuthProviderKind {
   final String label;
 }
 
+/// Firebase is off or the provider is unsupported on this platform.
 final class AuthUnavailableFailure extends AuthFailure {
-  const AuthUnavailableFailure([super.message = 'Auth is not available']);
+  const AuthUnavailableFailure([super.cause]);
 }
 
 final class AuthCanceledFailure extends AuthFailure {
-  const AuthCanceledFailure([super.message = 'Sign-in canceled']);
+  const AuthCanceledFailure();
 }
 
 final class AuthPopupFailure extends AuthFailure {
-  const AuthPopupFailure()
-    : super(
-        'Sign-in popup could not be completed. Allow pop-ups for this site in your browser settings and try again.',
-      );
+  const AuthPopupFailure([super.cause]);
+}
+
+final class AuthNetworkFailure extends AuthFailure {
+  const AuthNetworkFailure([super.cause]);
 }
 
 final class AuthUnknownFailure extends AuthFailure {
-  const AuthUnknownFailure([super.message = 'Unknown auth error']);
+  const AuthUnknownFailure([super.cause]);
 }
 
 final class AuthAccountSwitchRequiredFailure extends AuthFailure {
-  AuthAccountSwitchRequiredFailure(this.providerKind, {this.credential})
-    : super('This ${providerKind.label} account is already linked to another profile.');
+  const AuthAccountSwitchRequiredFailure(this.providerKind, {this.credential});
 
   final AuthProviderKind providerKind;
   final AuthCredential? credential;
 }
+
+/// Stages up to [preparation] leave everything untouched.
+enum AccountDeletionStage { reauthentication, preparation, cloudCleanup, appleRevoke, authDeletion, localCleanup }
+
+final class AccountDeletionFailure extends AuthFailure {
+  const AccountDeletionFailure(this.stage, {final Object? cause, this.retriedOnLaunch = true}) : super(cause);
+
+  final AccountDeletionStage stage;
+
+  /// For [AccountDeletionStage.localCleanup]: false when the next launch cannot tell that the account is gone.
+  final bool retriedOnLaunch;
+}
+
+final class AccountDeletionWrongUserFailure extends AuthFailure {
+  const AccountDeletionWrongUserFailure();
+}
+
+/// Apple access cannot be revoked on this platform; nothing is changed.
+final class AccountDeletionUnsupportedFailure extends AuthFailure {
+  const AccountDeletionUnsupportedFailure();
+}
+
+/// Sync stays off until the interrupted deletion is finished.
+final class AccountDeletionIncompleteFailure extends AuthFailure {
+  const AccountDeletionIncompleteFailure();
+}
+
+bool _isNetworkError(final Object error) => switch (error) {
+  TimeoutException() => true,
+  FirebaseException(:final code) => code == 'network-request-failed' || code == 'unavailable',
+  _ => false,
+};
 
 AuthFailure authFailureFromWebPopupError(final Object error) {
   if (error is FirebaseAuthException) {
     if (_isWebPopupFailureCode(error.code) || _looksLikeWebPopupFailure(error.message)) {
       return const AuthPopupFailure();
     }
-    return AuthUnknownFailure(error.message ?? error.code);
+    return AuthFailure.from(error);
   }
   if (error is TimeoutException || _looksLikeWebPopupFailure(error.toString())) {
     return const AuthPopupFailure();
   }
-  return AuthUnknownFailure(error.toString());
+  return AuthFailure.from(error);
 }
 
 bool _isWebPopupFailureCode(final String code) => switch (code) {

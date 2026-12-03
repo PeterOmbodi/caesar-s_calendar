@@ -13,7 +13,7 @@ abstract class AuthState with _$AuthState {
     required final bool isAvailable,
     final User? user,
     required final bool isLoading,
-    final String? errorMessage,
+    final AuthFailure? failure,
     final PendingCloudReplaceRequest? pendingCloudReplace,
   }) = _AuthState;
 

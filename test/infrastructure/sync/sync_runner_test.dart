@@ -62,6 +62,25 @@ void main() {
     await runner.dispose();
     await status.dispose();
   });
+
+  test('an interrupted account deletion blocks sync and profile publishing', () async {
+    final sync = _FakeSyncService();
+    final profile = _FakePublicProfileService();
+    final status = SyncStatusService();
+    final runner = SyncRunner(_SignedInAuthService()..deletionPending = true, sync, profile, status);
+
+    runner
+      ..requestSync()
+      ..publishProfileNow();
+    await pumpEventQueue();
+    await runner.pause();
+    await runner.runExclusiveSync();
+
+    expect(sync.syncCount, 0);
+    expect(profile.publishCount, 0);
+    await runner.dispose();
+    await status.dispose();
+  });
 }
 
 class _TrackingSyncRunner extends SyncRunner {
@@ -78,10 +97,18 @@ class _TrackingSyncRunner extends SyncRunner {
 
 class _FakeAuthService implements AuthService {
   @override
+  Future<bool> isSyncBlockedByAccountDeletion() async => false;
+
+  @override
   dynamic noSuchMethod(final Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _SignedInAuthService implements AuthService {
+  bool deletionPending = false;
+
+  @override
+  Future<bool> isSyncBlockedByAccountDeletion() async => deletionPending;
+
   @override
   bool get isAvailable => true;
 

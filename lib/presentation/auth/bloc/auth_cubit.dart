@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:caesar_puzzle/application/contracts/puzzle_history_repository.dart';
 import 'package:caesar_puzzle/application/puzzle_history_use_case.dart';
+import 'package:caesar_puzzle/infrastructure/auth/account_deletion.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
@@ -45,49 +46,55 @@ class AuthCubit extends Cubit<AuthState> {
     await _sub?.cancel();
     _sub = _auth.userChanges().listen(
       _onUserChanged,
-      onError: (final e, _) => emit(state.copyWith(isLoading: false, errorMessage: e.toString())),
+      onError: (final Object e, _) => emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e))),
     );
     final currentUser = _auth.currentUser;
+    try {
+      if (await _resumeInterruptedDeletion(currentUser)) return;
+    } catch (e) {
+      emit(state.copyWith(user: currentUser, isLoading: false, failure: AuthFailure.from(e)));
+      return;
+    }
     if (currentUser == null) {
-      emit(state.copyWith(user: null, isLoading: false, errorMessage: null));
+      emit(state.copyWith(user: null, isLoading: false, failure: null));
       return;
     }
 
-    emit(state.copyWith(user: currentUser, isLoading: true, errorMessage: null));
+    emit(state.copyWith(user: currentUser, isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() => _completeSignedInUserTransition(currentUser.uid));
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
   Future<void> signInWithGoogle() async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
+    emit(state.copyWith(isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() async {
         final result = await _auth.signInWithGoogle();
         await _handleAuthResult(result);
       });
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
   Future<void> signInWithApple() async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
+    emit(state.copyWith(isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() async {
         final result = await _auth.signInWithApple();
         await _handleAuthResult(result);
       });
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
   Future<void> signOut() async {
     final previousUid = _auth.currentUser?.uid;
-    emit(state.copyWith(isLoading: true, errorMessage: null, pendingCloudReplace: null));
+    emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
     try {
       await _runWithSyncPaused(() async {
         if (previousUid != null) {
@@ -95,49 +102,77 @@ class AuthCubit extends Cubit<AuthState> {
         }
         await _auth.signOut();
       });
-      emit(state.copyWith(user: null, isLoading: false, errorMessage: null));
+      emit(state.copyWith(user: null, isLoading: false, failure: null));
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
   Future<void> confirmCloudReplace() async {
     final request = state.pendingCloudReplace;
     if (request == null) return;
-    emit(state.copyWith(isLoading: true, errorMessage: null, pendingCloudReplace: null));
+    emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
     try {
       await _runWithSyncPaused(() async {
         await _completeSignedInUserTransition(request.uid);
       });
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
   Future<void> cancelCloudReplace() async {
-    emit(state.copyWith(isLoading: true, errorMessage: null, pendingCloudReplace: null));
+    emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
     try {
       await _runWithSyncPaused(() async {
         await _auth.signOut();
       });
-      emit(state.copyWith(user: null, isLoading: false, errorMessage: null));
+      emit(state.copyWith(user: null, isLoading: false, failure: null));
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
   Future<void> deleteAccount() async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
+    emit(state.copyWith(isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() async {
+        final uid = _auth.currentUser?.uid;
+        if (uid == null) throw const AuthUnavailableFailure('No signed-in user to delete');
         await _auth.deleteCurrentAccount();
-        await _clearLastCloudUid();
-        await _resetLocalProfile();
+        await _auth.finishAccountDeletionLocally(uid, _clearDeletedProfile);
       });
-      emit(state.copyWith(user: null, isLoading: false, errorMessage: null));
+      emit(state.copyWith(user: null, isLoading: false, failure: null));
+    } on AuthCanceledFailure {
+      emit(state.copyWith(isLoading: false, failure: null));
     } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+      emit(state.copyWith(user: _auth.currentUser, isLoading: false, failure: AuthFailure.from(e)));
     }
+  }
+
+  /// True when an interrupted deletion decides the launch state.
+  Future<bool> _resumeInterruptedDeletion(final User? currentUser) async {
+    switch (await _auth.interruptedAccountDeletion()) {
+      case NoInterruptedAccountDeletion():
+        return false;
+      case AccountDeletionLocalCleanupPending(:final uid):
+        await _auth.finishAccountDeletionLocally(uid, _clearDeletedProfile);
+        return false;
+      case AccountDeletionUnfinished():
+        emit(
+          state.copyWith(
+            user: currentUser,
+            isLoading: false,
+            failure: const AccountDeletionIncompleteFailure(),
+          ),
+        );
+        return true;
+    }
+  }
+
+  Future<void> _clearDeletedProfile() async {
+    await _resetLocalProfile();
+    await _clearLastCloudUid();
   }
 
   Future<void> _runWithSyncPaused(final Future<void> Function() action) async {
@@ -158,12 +193,12 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _handleAuthResult(final Either<AuthFailure, UserCredential> result) async {
     await result.fold(
       (final failure) async {
-        emit(state.copyWith(isLoading: false, errorMessage: failure.message));
+        emit(state.copyWith(isLoading: false, failure: failure is AuthCanceledFailure ? null : failure));
       },
       (_) async {
         final uid = _auth.currentUser?.uid;
         if (uid == null) {
-          emit(state.copyWith(isLoading: false, errorMessage: 'Signed-in user is missing.'));
+          emit(state.copyWith(isLoading: false, failure: AuthUnknownFailure(StateError('Signed-in user is missing'))));
           return;
         }
         final bool hasCloudData;
@@ -178,7 +213,7 @@ class AuthCubit extends Cubit<AuthState> {
           emit(
             state.copyWith(
               isLoading: false,
-              errorMessage: null,
+              failure: null,
               pendingCloudReplace: PendingCloudReplaceRequest(uid: uid),
             ),
           );
@@ -200,7 +235,14 @@ class AuthCubit extends Cubit<AuthState> {
     }
     await _setLastCloudUid(uid);
     await _syncRunner.runExclusiveSync();
-    emit(state.copyWith(isLoading: false, errorMessage: null, pendingCloudReplace: null));
+    final deletionPending = await _auth.isAccountDeletionPendingFor(uid);
+    emit(
+      state.copyWith(
+        isLoading: false,
+        failure: deletionPending ? const AccountDeletionIncompleteFailure() : null,
+        pendingCloudReplace: null,
+      ),
+    );
   }
 
   Future<void> _prepareLocalDataForSignedInUser(final String uid) async {
