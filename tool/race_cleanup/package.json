@@ -1,0 +1,19 @@
+{
+  "name": "caesar-race-cleanup",
+  "private": true,
+  "description": "Daily cleanup of inactive race rooms (GitHub Actions job, Firebase Spark, RTDB only).",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "test:emulator": "npm run build && node --test test/emulator.cjs"
+  },
+  "dependencies": {
+    "firebase-admin": "13.6.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

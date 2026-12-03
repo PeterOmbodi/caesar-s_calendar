@@ -100,6 +100,55 @@ void main() {
       expect(cubit.state.phase, RaceRoomPhase.closed);
     });
 
+    test('host deletion closes an active race for the opponent and stops progress writes', () async {
+      await open(_room(
+        hostUid: 'host',
+        status: RaceRoomStatus.playing,
+        players: [_player('host'), _player('me', joinedAt: 2000)],
+      ));
+      cubit.reportProgress(1);
+      cubit.reportProgress(2);
+      repository.emit(null);
+      await _settle();
+      expect(cubit.state.phase, RaceRoomPhase.closed);
+      expect(cubit.state.room, isNull);
+      final callsAfterDeletion = List<String>.of(repository.calls);
+      cubit.reportProgress(3);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      expect(repository.calls, callsAfterDeletion);
+      await cubit.finish();
+      await cubit.publishBoard(const []);
+      expect(repository.calls, callsAfterDeletion);
+    });
+
+    test('a room still shown before the deferred cleanup keeps working until it disappears', () async {
+      final room = _room(
+        hostUid: 'host',
+        status: RaceRoomStatus.playing,
+        players: [_player('host'), _player('me', joinedAt: 2000)],
+      );
+      await open(room);
+      // The host's account is already deleted, but the room stays until the next successful cleanup pass.
+      repository.emit(room);
+      await _settle();
+      cubit.reportProgress(4);
+      await _settle();
+      expect(cubit.state.phase, RaceRoomPhase.open);
+      expect(repository.calls.where((final c) => c.startsWith('progress')), ['progress 4']);
+      repository.emit(null);
+      await _settle();
+      expect(cubit.state.phase, RaceRoomPhase.closed);
+    });
+
+    test('guest deletion leaves the active host with valid room state', () async {
+      await open(_room(status: RaceRoomStatus.playing, players: [_player('me'), _player('guest')]));
+      repository.emit(_room(status: RaceRoomStatus.playing, players: [_player('me')]));
+      await _settle();
+      expect(cubit.state.phase, RaceRoomPhase.open);
+      expect(cubit.state.room!.players.single.uid, 'me');
+      expect(cubit.state.failure, isNull);
+    });
+
     test('the host losing the room is told about the connection', () async {
       await open(_room());
       repository.emit(null);
