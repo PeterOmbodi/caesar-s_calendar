@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Tus datos sincronizados se eliminaron, pero no se pudo eliminar la cuenta en sí. Vuelve a eliminar la cuenta.",
   "accountDeleteErrorCloudCleanup": "No se pudieron eliminar por completo tus datos sincronizados, así que tu cuenta se mantuvo. Comprueba tu conexión y vuelve a eliminar la cuenta.",
   "accountDeleteErrorLocalCleanup": "Tu cuenta se eliminó, pero no se pudieron borrar los datos de este dispositivo. Se borrarán la próxima vez que abras la app.",
+  "accountDeleteErrorLocalCleanupManual": "Tu cuenta se eliminó, pero no se pudieron borrar los datos de este dispositivo. Reinstala la app para borrarlos.",
   "accountDeleteErrorNotStarted": "No se pudo iniciar la eliminación de la cuenta. No se ha eliminado nada. Inténtalo de nuevo.",
   "accountDeleteErrorReauthentication": "No se pudo confirmar tu identidad. No se ha eliminado nada. Inténtalo de nuevo.",
   "accountDeleteErrorWrongAccount": "Confirmaste otra cuenta. No se ha eliminado nada. Confirma con la cuenta que usas en la app.",

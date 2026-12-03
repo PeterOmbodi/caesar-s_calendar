@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Sinhronizirani podatki so bili izbrisani, vendar samega računa ni bilo mogoče izbrisati. Znova izbrišite račun.",
   "accountDeleteErrorCloudCleanup": "Sinhroniziranih podatkov ni bilo mogoče v celoti izbrisati, zato je račun ohranjen. Preverite povezavo in znova izbrišite račun.",
   "accountDeleteErrorLocalCleanup": "Račun je bil izbrisan, vendar podatkov na tej napravi ni bilo mogoče počistiti. Počiščeni bodo ob naslednjem odprtju aplikacije.",
+  "accountDeleteErrorLocalCleanupManual": "Račun je bil izbrisan, vendar podatkov na tej napravi ni bilo mogoče počistiti. Za odstranitev znova namestite aplikacijo.",
   "accountDeleteErrorNotStarted": "Brisanja računa ni bilo mogoče začeti. Nič ni bilo izbrisano. Poskusite znova.",
   "accountDeleteErrorReauthentication": "Vaše identitete ni bilo mogoče potrditi. Nič ni bilo izbrisano. Poskusite znova.",
   "accountDeleteErrorWrongAccount": "Potrjen je bil drug račun. Nič ni bilo izbrisano. Potrdite z računom, ki ga uporabljate v aplikaciji.",

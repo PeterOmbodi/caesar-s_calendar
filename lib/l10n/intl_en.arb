@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Your synced data was deleted, but the account itself couldn't be deleted. Delete the account again.",
   "accountDeleteErrorCloudCleanup": "Your synced data couldn't be fully deleted, so your account was kept. Check your connection and delete the account again.",
   "accountDeleteErrorLocalCleanup": "Your account was deleted, but data on this device couldn't be cleared. It will be cleared the next time you open the app.",
+  "accountDeleteErrorLocalCleanupManual": "Your account was deleted, but data on this device couldn't be cleared. Reinstall the app to remove it.",
   "accountDeleteErrorNotStarted": "Account deletion couldn't start. Nothing was deleted. Try again.",
   "accountDeleteErrorReauthentication": "Your identity couldn't be confirmed. Nothing was deleted. Try again.",
   "accountDeleteErrorWrongAccount": "You confirmed a different account. Nothing was deleted. Confirm with the account you're signed in with.",

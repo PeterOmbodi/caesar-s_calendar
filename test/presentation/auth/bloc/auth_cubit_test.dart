@@ -206,6 +206,54 @@ void main() {
       await relaunched.close();
     });
 
+    test('when the Auth-deleted stage and local cleanup both fail, no relaunch cleanup is promised', () async {
+      final authCubit = await signedIn();
+      auth
+        ..flowRecordsAuthDeleted = false
+        ..markError = StateError('disk full');
+      history.clearError = StateError('locked');
+
+      await authCubit.deleteAccount();
+      await authCubit.close();
+
+      expect(
+        authCubit.state.failure,
+        isA<AccountDeletionFailure>()
+            .having((final f) => f.stage, 'stage', AccountDeletionStage.localCleanup)
+            .having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isFalse),
+      );
+
+      history.clearError = null;
+      final relaunched = cubit();
+      await pumpEventQueue();
+
+      expect(history.clearCount, 0, reason: 'a deleted account cannot be told apart from a signed-out one');
+      await relaunched.close();
+    });
+
+    test('a failed Auth-deleted stage is recorded again, so the next launch clears local data', () async {
+      final authCubit = await signedIn();
+      auth.flowRecordsAuthDeleted = false;
+      history.clearError = StateError('locked');
+
+      await authCubit.deleteAccount();
+      await authCubit.close();
+
+      expect(
+        authCubit.state.failure,
+        isA<AccountDeletionFailure>().having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isTrue),
+      );
+      expect(auth.pending?.authDeleted, isTrue);
+
+      history.clearError = null;
+      final relaunched = cubit();
+      await pumpEventQueue();
+
+      expect(history.clearCount, 1);
+      expect(auth.pending, isNull);
+      await relaunched.close();
+    });
+
     test('signing in again to an account with an unfinished deletion asks to finish it', () async {
       SharedPreferences.setMockInitialValues({'last_cloud_uid': 'u1'});
       auth.pending = const AccountDeletionProgress(uid: 'u1');
@@ -251,6 +299,8 @@ class _Auth implements AuthService {
   }
 
   AccountDeletionProgress? pending;
+  bool flowRecordsAuthDeleted = true;
+  Object? markError;
   final deleteErrors = <Object>[];
   int deleteCount = 0;
 
@@ -263,8 +313,14 @@ class _Auth implements AuthService {
       if (error is! AuthCanceledFailure) pending = AccountDeletionProgress(uid: user!.uid);
       throw error;
     }
-    pending = AccountDeletionProgress(uid: user!.uid, authDeleted: true);
+    pending = AccountDeletionProgress(uid: user!.uid, authDeleted: flowRecordsAuthDeleted);
     user = null;
+  }
+
+  @override
+  Future<void> markAccountDeletionAuthDeleted(final String uid) async {
+    if (markError case final error?) throw error;
+    pending = AccountDeletionProgress(uid: uid, authDeleted: true);
   }
 
   @override

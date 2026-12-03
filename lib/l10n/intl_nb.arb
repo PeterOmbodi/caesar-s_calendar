@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "De synkroniserte dataene dine er slettet, men selve kontoen kunne ikke slettes. Slett kontoen på nytt.",
   "accountDeleteErrorCloudCleanup": "De synkroniserte dataene dine kunne ikke slettes helt, så kontoen er beholdt. Sjekk tilkoblingen og slett kontoen på nytt.",
   "accountDeleteErrorLocalCleanup": "Kontoen er slettet, men dataene på denne enheten kunne ikke fjernes. De fjernes neste gang du åpner appen.",
+  "accountDeleteErrorLocalCleanupManual": "Kontoen er slettet, men dataene på denne enheten kunne ikke fjernes. Installer appen på nytt for å fjerne dem.",
   "accountDeleteErrorNotStarted": "Slettingen av kontoen kunne ikke starte. Ingenting er slettet. Prøv igjen.",
   "accountDeleteErrorReauthentication": "Identiteten din kunne ikke bekreftes. Ingenting er slettet. Prøv igjen.",
   "accountDeleteErrorWrongAccount": "Du bekreftet en annen konto. Ingenting er slettet. Bekreft med kontoen du er logget inn med.",

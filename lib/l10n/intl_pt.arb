@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Seus dados sincronizados foram excluídos, mas não foi possível excluir a conta em si. Exclua a conta novamente.",
   "accountDeleteErrorCloudCleanup": "Não foi possível excluir totalmente seus dados sincronizados, então sua conta foi mantida. Verifique sua conexão e exclua a conta novamente.",
   "accountDeleteErrorLocalCleanup": "Sua conta foi excluída, mas não foi possível apagar os dados deste dispositivo. Eles serão apagados na próxima vez que você abrir o app.",
+  "accountDeleteErrorLocalCleanupManual": "Sua conta foi excluída, mas não foi possível apagar os dados deste dispositivo. Reinstale o app para removê-los.",
   "accountDeleteErrorNotStarted": "Não foi possível iniciar a exclusão da conta. Nada foi excluído. Tente novamente.",
   "accountDeleteErrorReauthentication": "Não foi possível confirmar sua identidade. Nada foi excluído. Tente novamente.",
   "accountDeleteErrorWrongAccount": "Você confirmou outra conta. Nada foi excluído. Confirme com a conta que você usa no app.",

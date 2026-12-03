@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Sinchronizuoti duomenys ištrinti, bet pačios paskyros ištrinti nepavyko. Ištrink paskyrą dar kartą.",
   "accountDeleteErrorCloudCleanup": "Nepavyko visiškai ištrinti sinchronizuotų duomenų, todėl paskyra išsaugota. Patikrink ryšį ir ištrink paskyrą dar kartą.",
   "accountDeleteErrorLocalCleanup": "Paskyra ištrinta, bet nepavyko išvalyti šio įrenginio duomenų. Jie bus išvalyti kitą kartą atidarius programėlę.",
+  "accountDeleteErrorLocalCleanupManual": "Paskyra ištrinta, bet nepavyko išvalyti šio įrenginio duomenų. Kad juos pašalintum, iš naujo įdiek programėlę.",
   "accountDeleteErrorNotStarted": "Nepavyko pradėti paskyros trynimo. Niekas nebuvo ištrinta. Bandyk dar kartą.",
   "accountDeleteErrorReauthentication": "Nepavyko patvirtinti tavo tapatybės. Niekas nebuvo ištrinta. Bandyk dar kartą.",
   "accountDeleteErrorWrongAccount": "Patvirtinta kita paskyra. Niekas nebuvo ištrinta. Patvirtink paskyra, kurią naudoji programėlėje.",

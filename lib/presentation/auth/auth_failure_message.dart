@@ -10,6 +10,8 @@ extension AuthFailureMessage on AuthFailure {
     AuthNetworkFailure() => s.authErrorNetwork,
     AuthUnknownFailure() => s.authErrorUnknown,
     AuthAccountSwitchRequiredFailure() => s.authErrorAccountLinked,
+    AccountDeletionFailure(stage: AccountDeletionStage.localCleanup, retriedOnLaunch: false) =>
+      s.accountDeleteErrorLocalCleanupManual,
     AccountDeletionFailure(:final stage) => switch (stage) {
       AccountDeletionStage.reauthentication => s.accountDeleteErrorReauthentication,
       AccountDeletionStage.preparation => s.accountDeleteErrorNotStarted,

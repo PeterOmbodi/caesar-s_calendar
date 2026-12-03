@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "A szinkronizált adataid törlődtek, de magát a fiókot nem sikerült törölni. Töröld újra a fiókot.",
   "accountDeleteErrorCloudCleanup": "A szinkronizált adataidat nem sikerült teljesen törölni, ezért a fiók megmaradt. Ellenőrizd a kapcsolatot, és töröld újra a fiókot.",
   "accountDeleteErrorLocalCleanup": "A fiókod törlődött, de az eszközön lévő adatokat nem sikerült eltávolítani. Az alkalmazás következő megnyitásakor eltávolítjuk őket.",
+  "accountDeleteErrorLocalCleanupManual": "A fiókod törlődött, de az eszközön lévő adatokat nem sikerült eltávolítani. Az eltávolításukhoz telepítsd újra az alkalmazást.",
   "accountDeleteErrorNotStarted": "A fiók törlését nem sikerült elindítani. Semmi sem lett törölve. Próbáld újra.",
   "accountDeleteErrorReauthentication": "A személyazonosságodat nem sikerült megerősíteni. Semmi sem lett törölve. Próbáld újra.",
   "accountDeleteErrorWrongAccount": "Egy másik fiókot erősítettél meg. Semmi sem lett törölve. Azzal a fiókkal erősíts meg, amelyikkel be vagy jelentkezve.",

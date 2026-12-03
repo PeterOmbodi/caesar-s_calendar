@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Synchronizovaná data byla smazána, ale samotný účet se smazat nepodařilo. Smažte účet znovu.",
   "accountDeleteErrorCloudCleanup": "Synchronizovaná data se nepodařilo úplně smazat, takže účet zůstal zachován. Zkontrolujte připojení a smažte účet znovu.",
   "accountDeleteErrorLocalCleanup": "Účet byl smazán, ale data v tomto zařízení se nepodařilo vymazat. Vymažou se při příštím spuštění aplikace.",
+  "accountDeleteErrorLocalCleanupManual": "Účet byl smazán, ale data v tomto zařízení se nepodařilo vymazat. Pro jejich odstranění aplikaci znovu nainstalujte.",
   "accountDeleteErrorNotStarted": "Mazání účtu se nepodařilo zahájit. Nic nebylo smazáno. Zkuste to znovu.",
   "accountDeleteErrorReauthentication": "Totožnost se nepodařilo potvrdit. Nic nebylo smazáno. Zkuste to znovu.",
   "accountDeleteErrorWrongAccount": "Byl potvrzen jiný účet. Nic nebylo smazáno. Potvrďte účtem, který v aplikaci používáte.",

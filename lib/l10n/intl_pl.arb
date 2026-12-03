@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Zsynchronizowane dane zostały usunięte, ale samego konta nie udało się usunąć. Usuń konto ponownie.",
   "accountDeleteErrorCloudCleanup": "Nie udało się całkowicie usunąć zsynchronizowanych danych, więc konto zostało zachowane. Sprawdź połączenie i usuń konto ponownie.",
   "accountDeleteErrorLocalCleanup": "Konto zostało usunięte, ale nie udało się wyczyścić danych na tym urządzeniu. Zostaną wyczyszczone przy następnym uruchomieniu aplikacji.",
+  "accountDeleteErrorLocalCleanupManual": "Konto zostało usunięte, ale nie udało się wyczyścić danych na tym urządzeniu. Zainstaluj aplikację ponownie, aby je usunąć.",
   "accountDeleteErrorNotStarted": "Nie udało się rozpocząć usuwania konta. Nic nie zostało usunięte. Spróbuj ponownie.",
   "accountDeleteErrorReauthentication": "Nie udało się potwierdzić tożsamości. Nic nie zostało usunięte. Spróbuj ponownie.",
   "accountDeleteErrorWrongAccount": "Potwierdzono inne konto. Nic nie zostało usunięte. Potwierdź tożsamość kontem, którego używasz w aplikacji.",

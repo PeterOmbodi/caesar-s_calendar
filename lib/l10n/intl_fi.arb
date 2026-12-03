@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Synkronoidut tietosi poistettiin, mutta itse tiliä ei voitu poistaa. Poista tili uudelleen.",
   "accountDeleteErrorCloudCleanup": "Synkronoituja tietojasi ei voitu poistaa kokonaan, joten tili säilytettiin. Tarkista yhteys ja poista tili uudelleen.",
   "accountDeleteErrorLocalCleanup": "Tilisi poistettiin, mutta tämän laitteen tietoja ei voitu tyhjentää. Ne tyhjennetään, kun avaat sovelluksen seuraavan kerran.",
+  "accountDeleteErrorLocalCleanupManual": "Tilisi poistettiin, mutta tämän laitteen tietoja ei voitu tyhjentää. Poista ne asentamalla sovellus uudelleen.",
   "accountDeleteErrorNotStarted": "Tilin poistamista ei voitu aloittaa. Mitään ei poistettu. Yritä uudelleen.",
   "accountDeleteErrorReauthentication": "Henkilöllisyyttäsi ei voitu vahvistaa. Mitään ei poistettu. Yritä uudelleen.",
   "accountDeleteErrorWrongAccount": "Vahvistit eri tilin. Mitään ei poistettu. Vahvista tilillä, jolla olet kirjautunut.",

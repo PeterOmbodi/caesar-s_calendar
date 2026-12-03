@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Sünkroonitud andmed kustutati, kuid kontot ennast ei õnnestunud kustutada. Kustuta konto uuesti.",
   "accountDeleteErrorCloudCleanup": "Sünkroonitud andmeid ei õnnestunud täielikult kustutada, seega konto jäi alles. Kontrolli ühendust ja kustuta konto uuesti.",
   "accountDeleteErrorLocalCleanup": "Konto kustutati, kuid selle seadme andmeid ei õnnestunud eemaldada. Need eemaldatakse rakenduse järgmisel avamisel.",
+  "accountDeleteErrorLocalCleanupManual": "Konto kustutati, kuid selle seadme andmeid ei õnnestunud eemaldada. Nende eemaldamiseks installi rakendus uuesti.",
   "accountDeleteErrorNotStarted": "Konto kustutamist ei õnnestunud alustada. Midagi ei kustutatud. Proovi uuesti.",
   "accountDeleteErrorReauthentication": "Sinu isikut ei õnnestunud kinnitada. Midagi ei kustutatud. Proovi uuesti.",
   "accountDeleteErrorWrongAccount": "Kinnitasid teise konto. Midagi ei kustutatud. Kinnita kontoga, millega oled sisse logitud.",

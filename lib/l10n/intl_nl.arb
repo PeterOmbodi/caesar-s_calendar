@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Je gesynchroniseerde gegevens zijn verwijderd, maar het account zelf kon niet worden verwijderd. Verwijder het account opnieuw.",
   "accountDeleteErrorCloudCleanup": "Je gesynchroniseerde gegevens konden niet volledig worden verwijderd, dus je account is behouden. Controleer je verbinding en verwijder het account opnieuw.",
   "accountDeleteErrorLocalCleanup": "Je account is verwijderd, maar de gegevens op dit apparaat konden niet worden gewist. Ze worden gewist wanneer je de app de volgende keer opent.",
+  "accountDeleteErrorLocalCleanupManual": "Je account is verwijderd, maar de gegevens op dit apparaat konden niet worden gewist. Installeer de app opnieuw om ze te verwijderen.",
   "accountDeleteErrorNotStarted": "Het verwijderen van het account kon niet starten. Er is niets verwijderd. Probeer het opnieuw.",
   "accountDeleteErrorReauthentication": "Je identiteit kon niet worden bevestigd. Er is niets verwijderd. Probeer het opnieuw.",
   "accountDeleteErrorWrongAccount": "Je hebt een ander account bevestigd. Er is niets verwijderd. Bevestig met het account waarmee je bent ingelogd.",

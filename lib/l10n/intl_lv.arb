@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Sinhronizētie dati tika dzēsti, bet pašu kontu neizdevās izdzēst. Izdzēs kontu vēlreiz.",
   "accountDeleteErrorCloudCleanup": "Sinhronizētos datus neizdevās pilnībā izdzēst, tāpēc konts tika saglabāts. Pārbaudi savienojumu un izdzēs kontu vēlreiz.",
   "accountDeleteErrorLocalCleanup": "Konts tika dzēsts, bet datus šajā ierīcē neizdevās notīrīt. Tie tiks notīrīti nākamreiz, kad atvērsi lietotni.",
+  "accountDeleteErrorLocalCleanupManual": "Konts tika dzēsts, bet datus šajā ierīcē neizdevās notīrīt. Lai tos noņemtu, pārinstalē lietotni.",
   "accountDeleteErrorNotStarted": "Konta dzēšanu neizdevās sākt. Nekas netika dzēsts. Mēģini vēlreiz.",
   "accountDeleteErrorReauthentication": "Tavu identitāti neizdevās apstiprināt. Nekas netika dzēsts. Mēģini vēlreiz.",
   "accountDeleteErrorWrongAccount": "Tika apstiprināts cits konts. Nekas netika dzēsts. Apstiprini ar kontu, kuru izmanto lietotnē.",

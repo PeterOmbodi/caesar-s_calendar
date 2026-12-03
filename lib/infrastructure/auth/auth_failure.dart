@@ -60,9 +60,12 @@ final class AuthAccountSwitchRequiredFailure extends AuthFailure {
 enum AccountDeletionStage { reauthentication, preparation, cloudCleanup, appleRevoke, authDeletion, localCleanup }
 
 final class AccountDeletionFailure extends AuthFailure {
-  const AccountDeletionFailure(this.stage, {final Object? cause}) : super(cause);
+  const AccountDeletionFailure(this.stage, {final Object? cause, this.retriedOnLaunch = true}) : super(cause);
 
   final AccountDeletionStage stage;
+
+  /// For [AccountDeletionStage.localCleanup]: false when the next launch cannot tell that the account is gone.
+  final bool retriedOnLaunch;
 }
 
 final class AccountDeletionWrongUserFailure extends AuthFailure {

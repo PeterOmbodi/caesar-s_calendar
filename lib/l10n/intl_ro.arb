@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Datele sincronizate au fost șterse, dar contul în sine nu a putut fi șters. Șterge din nou contul.",
   "accountDeleteErrorCloudCleanup": "Datele sincronizate nu au putut fi șterse complet, așa că contul a fost păstrat. Verifică conexiunea și șterge din nou contul.",
   "accountDeleteErrorLocalCleanup": "Contul a fost șters, dar datele de pe acest dispozitiv nu au putut fi eliminate. Vor fi eliminate la următoarea deschidere a aplicației.",
+  "accountDeleteErrorLocalCleanupManual": "Contul a fost șters, dar datele de pe acest dispozitiv nu au putut fi eliminate. Reinstalează aplicația pentru a le elimina.",
   "accountDeleteErrorNotStarted": "Ștergerea contului nu a putut începe. Nu s-a șters nimic. Încearcă din nou.",
   "accountDeleteErrorReauthentication": "Identitatea ta nu a putut fi confirmată. Nu s-a șters nimic. Încearcă din nou.",
   "accountDeleteErrorWrongAccount": "Ai confirmat alt cont. Nu s-a șters nimic. Confirmă cu contul pe care îl folosești în aplicație.",

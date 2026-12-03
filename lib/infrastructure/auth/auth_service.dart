@@ -191,6 +191,8 @@ class AuthService {
 
   Future<AccountDeletionProgress?> pendingAccountDeletion() => _deletionMarker.read();
 
+  Future<void> markAccountDeletionAuthDeleted(final String uid) => _deletionMarker.markAuthDeleted(uid);
+
   Future<void> clearPendingAccountDeletion() => _deletionMarker.clear();
 
   Future<bool> isSyncBlockedByAccountDeletion() async {

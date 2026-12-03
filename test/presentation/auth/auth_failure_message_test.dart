@@ -17,6 +17,7 @@ void main() {
     AccountDeletionFailure(AccountDeletionStage.appleRevoke),
     AccountDeletionFailure(AccountDeletionStage.authDeletion),
     AccountDeletionFailure(AccountDeletionStage.localCleanup),
+    AccountDeletionFailure(AccountDeletionStage.localCleanup, retriedOnLaunch: false),
     AccountDeletionWrongUserFailure(),
     AccountDeletionUnsupportedFailure(),
     AccountDeletionIncompleteFailure(),

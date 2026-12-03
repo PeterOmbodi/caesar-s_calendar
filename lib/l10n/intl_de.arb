@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Deine synchronisierten Daten wurden gelöscht, aber das Konto selbst konnte nicht gelöscht werden. Lösche das Konto erneut.",
   "accountDeleteErrorCloudCleanup": "Deine synchronisierten Daten konnten nicht vollständig gelöscht werden. Dein Konto bleibt daher bestehen. Prüfe deine Verbindung und lösche das Konto erneut.",
   "accountDeleteErrorLocalCleanup": "Dein Konto wurde gelöscht, aber die Daten auf diesem Gerät konnten nicht entfernt werden. Sie werden beim nächsten Öffnen der App entfernt.",
+  "accountDeleteErrorLocalCleanupManual": "Dein Konto wurde gelöscht, aber die Daten auf diesem Gerät konnten nicht entfernt werden. Installiere die App neu, um sie zu entfernen.",
   "accountDeleteErrorNotStarted": "Das Löschen des Kontos konnte nicht gestartet werden. Es wurde nichts gelöscht. Versuche es erneut.",
   "accountDeleteErrorReauthentication": "Deine Identität konnte nicht bestätigt werden. Es wurde nichts gelöscht. Versuche es erneut.",
   "accountDeleteErrorWrongAccount": "Du hast ein anderes Konto bestätigt. Es wurde nichts gelöscht. Bestätige mit dem Konto, mit dem du angemeldet bist.",

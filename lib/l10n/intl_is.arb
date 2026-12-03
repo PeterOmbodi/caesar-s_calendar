@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Samstilltum gögnum var eytt, en ekki tókst að eyða reikningnum sjálfum. Eyddu reikningnum aftur.",
   "accountDeleteErrorCloudCleanup": "Ekki tókst að eyða samstilltum gögnum að fullu, svo reikningnum var haldið. Athugaðu tenginguna og eyddu reikningnum aftur.",
   "accountDeleteErrorLocalCleanup": "Reikningnum var eytt, en ekki tókst að hreinsa gögn á þessu tæki. Þau verða hreinsuð næst þegar þú opnar forritið.",
+  "accountDeleteErrorLocalCleanupManual": "Reikningnum var eytt, en ekki tókst að hreinsa gögn á þessu tæki. Settu forritið upp aftur til að fjarlægja þau.",
   "accountDeleteErrorNotStarted": "Ekki tókst að hefja eyðingu reikningsins. Engu var eytt. Reyndu aftur.",
   "accountDeleteErrorReauthentication": "Ekki tókst að staðfesta auðkenni þitt. Engu var eytt. Reyndu aftur.",
   "accountDeleteErrorWrongAccount": "Annar reikningur var staðfestur. Engu var eytt. Staðfestu með reikningnum sem þú notar í forritinu.",

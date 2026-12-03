@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Të dhënat e sinkronizuara u fshinë, por vetë llogaria nuk mund të fshihej. Fshije sërish llogarinë.",
   "accountDeleteErrorCloudCleanup": "Të dhënat e sinkronizuara nuk mund të fshiheshin plotësisht, prandaj llogaria u ruajt. Kontrollo lidhjen dhe fshije sërish llogarinë.",
   "accountDeleteErrorLocalCleanup": "Llogaria u fshi, por të dhënat në këtë pajisje nuk mund të pastroheshin. Do të pastrohen herën tjetër që hap aplikacionin.",
+  "accountDeleteErrorLocalCleanupManual": "Llogaria u fshi, por të dhënat në këtë pajisje nuk mund të pastroheshin. Riinstalo aplikacionin për t'i hequr.",
   "accountDeleteErrorNotStarted": "Fshirja e llogarisë nuk mund të nisej. Nuk u fshi asgjë. Provo përsëri.",
   "accountDeleteErrorReauthentication": "Identiteti yt nuk mund të konfirmohej. Nuk u fshi asgjë. Provo përsëri.",
   "accountDeleteErrorWrongAccount": "Konfirmove një llogari tjetër. Nuk u fshi asgjë. Konfirmo me llogarinë që përdor në aplikacion.",

@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Vos données synchronisées ont été supprimées, mais le compte lui-même n'a pas pu l'être. Supprimez à nouveau le compte.",
   "accountDeleteErrorCloudCleanup": "Vos données synchronisées n'ont pas pu être entièrement supprimées : votre compte a donc été conservé. Vérifiez votre connexion et supprimez à nouveau le compte.",
   "accountDeleteErrorLocalCleanup": "Votre compte a été supprimé, mais les données de cet appareil n'ont pas pu être effacées. Elles le seront à la prochaine ouverture de l'app.",
+  "accountDeleteErrorLocalCleanupManual": "Votre compte a été supprimé, mais les données de cet appareil n'ont pas pu être effacées. Réinstallez l'app pour les supprimer.",
   "accountDeleteErrorNotStarted": "La suppression du compte n'a pas pu démarrer. Rien n'a été supprimé. Réessayez.",
   "accountDeleteErrorReauthentication": "Votre identité n'a pas pu être confirmée. Rien n'a été supprimé. Réessayez.",
   "accountDeleteErrorWrongAccount": "Vous avez confirmé un autre compte. Rien n'a été supprimé. Confirmez avec le compte que vous utilisez dans l'app.",

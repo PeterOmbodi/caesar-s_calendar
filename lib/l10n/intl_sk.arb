@@ -17,6 +17,7 @@
   "accountDeleteErrorAuthDeletion": "Synchronizované údaje boli odstránené, ale samotný účet sa nepodarilo odstrániť. Odstráňte účet znova.",
   "accountDeleteErrorCloudCleanup": "Synchronizované údaje sa nepodarilo úplne odstrániť, preto účet zostal zachovaný. Skontrolujte pripojenie a odstráňte účet znova.",
   "accountDeleteErrorLocalCleanup": "Účet bol odstránený, ale údaje v tomto zariadení sa nepodarilo vymazať. Vymažú sa pri ďalšom spustení aplikácie.",
+  "accountDeleteErrorLocalCleanupManual": "Účet bol odstránený, ale údaje v tomto zariadení sa nepodarilo vymazať. Ak ich chcete odstrániť, aplikáciu znova nainštalujte.",
   "accountDeleteErrorNotStarted": "Odstránenie účtu sa nepodarilo spustiť. Nič nebolo odstránené. Skúste to znova.",
   "accountDeleteErrorReauthentication": "Totožnosť sa nepodarilo potvrdiť. Nič nebolo odstránené. Skúste to znova.",
   "accountDeleteErrorWrongAccount": "Bol potvrdený iný účet. Nič nebolo odstránené. Potvrďte účtom, ktorý v aplikácii používate.",

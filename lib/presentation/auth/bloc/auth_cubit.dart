@@ -8,6 +8,7 @@ import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,6 +134,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> deleteAccount() async {
+    final uid = _auth.currentUser?.uid;
     emit(state.copyWith(isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() async {
@@ -140,7 +142,11 @@ class AuthCubit extends Cubit<AuthState> {
         try {
           await _finishLocalDeletion();
         } catch (e) {
-          throw AccountDeletionFailure(AccountDeletionStage.localCleanup, cause: e);
+          throw AccountDeletionFailure(
+            AccountDeletionStage.localCleanup,
+            cause: e,
+            retriedOnLaunch: await _recordAuthDeleted(uid),
+          );
         }
       });
       emit(state.copyWith(user: null, isLoading: false, failure: null));
@@ -174,6 +180,18 @@ class AuthCubit extends Cubit<AuthState> {
       ),
     );
     return true;
+  }
+
+  /// The flow's own update may have failed; without it the next launch keeps the data of a deleted account.
+  Future<bool> _recordAuthDeleted(final String? uid) async {
+    if (uid == null) return false;
+    try {
+      await _auth.markAccountDeletionAuthDeleted(uid);
+      return true;
+    } catch (e) {
+      debugPrint('Account deletion marker not updated: $e');
+      return false;
+    }
   }
 
   /// The marker is cleared last, so a failure here is retried on the next launch.
