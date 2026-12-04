@@ -119,10 +119,15 @@ def patch(app_dir, entries, log=print):
 
 
 def patch_frameworks(app_dir, entries, log=print, env=None, run=subprocess.run):
-    """Manifests inside embedded frameworks; re-signs each changed framework. Return (removed, failed)."""
+    """Manifests inside embedded frameworks. Return (removed, failed).
+
+    A framework changed in this run is re-signed. Every other listed framework has its signature
+    verified and is re-signed if it is broken, so a rerun after a failed signing cannot pass with
+    the key already gone and the signature still invalid.
+    """
     env = os.environ if env is None else env
     removed = failed = 0
-    changed = []
+    frameworks, changed = [], set()
     for entry in entries:
         framework = _framework_of(entry)
         if framework is None:
@@ -133,33 +138,41 @@ def patch_frameworks(app_dir, entries, log=print, env=None, run=subprocess.run):
             log(f"error: refusing {entry}: {framework} is a symlink")
             failed += 1
             continue
+        if framework not in frameworks:
+            frameworks.append(framework)
         result = _strip(app_dir, entry, log)
         if result == "removed":
             removed += 1
-            if framework not in changed:
-                changed.append(framework)
+            changed.add(framework)
         failed += result == "failed"
 
     identity = env.get("EXPANDED_CODE_SIGN_IDENTITY", "")
-    if changed and (env.get("CODE_SIGNING_ALLOWED") == "NO" or not identity):
-        log(f"note: code signing is off for this build; {', '.join(changed)} left unsigned")
+    if env.get("CODE_SIGNING_ALLOWED") == "NO" or not identity:
+        if changed:
+            log(f"note: code signing is off for this build; {', '.join(sorted(changed))} left unsigned")
         return removed, failed
-    for framework in changed:
+
+    def codesign(*args):
+        proc = run([CODESIGN, *args], capture_output=True, text=True)
+        return proc.returncode == 0, (proc.stderr or proc.stdout or "").strip()
+
+    for framework in frameworks:
         target = str(app_dir / framework)
-        steps = (
-            [CODESIGN, "--force", "--sign", identity,
-             "--preserve-metadata=identifier,entitlements,flags", "--timestamp=none", target],
-            [CODESIGN, "--verify", "--strict", target],
-        )
-        for cmd in steps:
-            proc = run(cmd, capture_output=True, text=True)
-            if proc.returncode != 0:
-                detail = (proc.stderr or proc.stdout or "").strip()
-                log(f"error: {' '.join(cmd[:2])} failed for {framework}: {detail}")
+        if not (app_dir / framework).is_dir():
+            continue
+        if framework not in changed:
+            if codesign("--verify", "--strict", target)[0]:
+                continue
+            log(f"note: {framework} has an invalid signature; signing it again")
+        for args in (("--force", "--sign", identity, "--preserve-metadata=identifier,entitlements,flags",
+                      "--timestamp=none", target),
+                     ("--verify", "--strict", target)):
+            ok, detail = codesign(*args)
+            if not ok:
+                log(f"error: codesign {args[0]} failed for {framework}: {detail}")
                 failed += 1
                 break
     return removed, failed
-
 
 def _list(config, key):
     value = config.get(key, [])

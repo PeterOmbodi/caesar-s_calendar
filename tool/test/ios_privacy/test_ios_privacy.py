@@ -301,12 +301,19 @@ class PatchTest(Workspace):
 
 
 class FakeCodesign:
-    def __init__(self, fail_on=None):
-        self.calls, self.fail_on = [], fail_on
+    """Remembers which frameworks have a broken signature, like a real bundle on disk would."""
+
+    def __init__(self, fail_on=None, broken=()):
+        self.calls, self.fail_on, self.broken = [], fail_on, set(broken)
 
     def __call__(self, cmd, capture_output, text):
         self.calls.append(cmd)
+        target = cmd[-1]
         failed = self.fail_on is not None and self.fail_on in cmd
+        if "--sign" in cmd:
+            (self.broken.add if failed else self.broken.discard)(target)
+        elif "--verify" in cmd:
+            failed = failed or target in self.broken
         return unittest.mock.Mock(returncode=1 if failed else 0, stderr="bad signature" if failed else "", stdout="")
 
 
@@ -314,8 +321,8 @@ class FrameworkPatchTest(Workspace):
     REL = "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy"
     SIGNED = {"EXPANDED_CODE_SIGN_IDENTITY": "ABCDEF0123", "CODE_SIGNING_ALLOWED": "YES"}
 
-    def run_patch(self, app, entries, env=None, fail_on=None):
-        log, codesign = [], FakeCodesign(fail_on)
+    def run_patch(self, app, entries, env=None, fail_on=None, codesign=None):
+        log, codesign = [], codesign or FakeCodesign(fail_on)
         removed, failed = patcher.patch_frameworks(app, entries, log=log.append,
                                                    env=self.SIGNED if env is None else env, run=codesign)
         return removed, failed, log, codesign.calls
@@ -342,10 +349,43 @@ class FrameworkPatchTest(Workspace):
         removed, failed, _, calls = self.run_patch(app, [self.REL, second])
         self.assertEqual((removed, failed, len(calls)), (2, 0, 2))
 
-    def test_unchanged_framework_is_not_resigned(self):
+    def test_unchanged_framework_with_valid_signature_is_only_verified(self):
         app = self.copy("invalid.xcarchive") / APP
         self.run_patch(app, [self.REL])
-        self.assertEqual(self.run_patch(app, [self.REL])[3], [])
+        removed, failed, _, calls = self.run_patch(app, [self.REL])
+        target = str(app / "Frameworks/Vendor.framework")
+        self.assertEqual((removed, failed), (0, 0))
+        self.assertEqual(calls, [[patcher.CODESIGN, "--verify", "--strict", target]])
+
+    def test_rerun_after_failed_signing_repairs_the_signature(self):
+        app = self.copy("invalid.xcarchive") / APP
+        codesign = FakeCodesign(fail_on="--sign")
+        removed, failed, _, _ = self.run_patch(app, [self.REL], codesign=codesign)
+        self.assertEqual((removed, failed), (1, 1))
+        self.assertNotIn(KEY, self.read(app / self.REL))
+
+        codesign.fail_on, codesign.calls = None, []
+        removed, failed, log, calls = self.run_patch(app, [self.REL], codesign=codesign)
+        self.assertEqual((removed, failed), (0, 0))
+        self.assertEqual([c[1] for c in calls], ["--verify", "--force", "--verify"])
+        self.assertIn("invalid signature", log[-1])
+        self.assertFalse(codesign.broken)
+
+    def test_rerun_fails_when_the_signature_cannot_be_repaired(self):
+        app = self.copy("invalid.xcarchive") / APP
+        self.run_patch(app, [self.REL])
+        target = str(app / "Frameworks/Vendor.framework")
+        codesign = FakeCodesign(fail_on="--sign", broken={target})
+        removed, failed, log, calls = self.run_patch(app, [self.REL], codesign=codesign)
+        self.assertEqual((removed, failed, len(calls)), (0, 1, 2))
+        self.assertTrue(log[-1].startswith("error: codesign --force failed"))
+
+    def test_missing_framework_makes_no_codesign_calls(self):
+        app = self.copy("invalid.xcarchive") / APP
+        removed, failed, log, calls = self.run_patch(
+            app, ["Frameworks/Gone.framework/Gone_Privacy.bundle/PrivacyInfo.xcprivacy"])
+        self.assertEqual((removed, failed, calls), (0, 0, []))
+        self.assertTrue(log[0].startswith("warning:"))
 
     def test_skips_signing_when_build_is_unsigned(self):
         for env in ({"CODE_SIGNING_ALLOWED": "NO", "EXPANDED_CODE_SIGN_IDENTITY": "ABC"}, {}):
