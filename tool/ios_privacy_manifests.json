@@ -21,10 +21,10 @@
     "share_plus_share_plus.bundle/PrivacyInfo.xcprivacy",
     "url_launcher_ios_url_launcher_ios.bundle/PrivacyInfo.xcprivacy"
   ],
-  "known_vendor_binary_issues": {
-    "Frameworks/absl.framework/xcprivacy.bundle/PrivacyInfo.xcprivacy": "abseil-cpp-binary: vendor-signed xcframework ships an empty NSPrivacyAccessedAPITypes; not patched to keep the vendor signature intact",
-    "Frameworks/FirebaseFirestoreInternal.framework/FirebaseFirestoreInternal_Privacy.bundle/PrivacyInfo.xcprivacy": "firebase-ios-sdk: vendor-signed xcframework ships an empty NSPrivacyAccessedAPITypes; not patched to keep the vendor signature intact"
-  },
+  "strip_empty_in_embedded_frameworks": [
+    "Frameworks/FirebaseFirestoreInternal.framework/FirebaseFirestoreInternal_Privacy.bundle/PrivacyInfo.xcprivacy",
+    "Frameworks/absl.framework/xcprivacy.bundle/PrivacyInfo.xcprivacy"
+  ],
   "expected_manifests": [
     "AppAuth_AppAuth.bundle/PrivacyInfo.xcprivacy",
     "AppAuth_AppAuthCore.bundle/PrivacyInfo.xcprivacy",
@@ -67,5 +67,6 @@
     "shared_preferences_foundation_shared_preferences_foundation.bundle/PrivacyInfo.xcprivacy",
     "url_launcher_ios_url_launcher_ios.bundle/PrivacyInfo.xcprivacy"
   ],
-  "require_app_manifest": false
+  "require_app_manifest": false,
+  "known_vendor_binary_issues": {}
 }

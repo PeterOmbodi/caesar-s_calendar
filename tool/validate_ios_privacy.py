@@ -315,7 +315,8 @@ def validate(tree, config, allow_known=False):
     for rel in sorted(present - expected - {MANIFEST}):
         out.append(Finding("warning", "MANIFEST-UNLISTED", rel,
                            "not in expected_manifests; review it and add it to tool/ios_privacy_manifests.json"))
-    stripped = set(config.get("strip_empty_accessed_api_types", []))
+    stripped = set(config.get("strip_empty_accessed_api_types", [])) | set(
+        config.get("strip_empty_in_embedded_frameworks", []))
     known = config.get("known_vendor_binary_issues", {})
     for f in out:
         if f.ident != "MANIFEST-API-TYPES-EMPTY":

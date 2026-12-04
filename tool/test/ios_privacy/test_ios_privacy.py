@@ -289,13 +289,97 @@ class PatchTest(Workspace):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(patcher.main([str(FIXTURES / "valid.xcarchive" / APP), "--config", str(bad)]), 1)
 
-    def test_project_config_lists_only_resource_bundles(self):
+    def test_project_config_entries_are_valid(self):
         project = json.loads((TOOL / "ios_privacy_manifests.json").read_text())
-        entries = project["strip_empty_accessed_api_types"]
-        self.assertTrue(entries)
-        self.assertTrue(all(patcher._allowed_entry(e) for e in entries))
-        self.assertTrue(set(entries) <= set(project["expected_manifests"]))
-        self.assertFalse(set(entries) & set(project["known_vendor_binary_issues"]))
+        bundles = project["strip_empty_accessed_api_types"]
+        frameworks = project["strip_empty_in_embedded_frameworks"]
+        self.assertTrue(bundles and frameworks)
+        self.assertTrue(all(patcher._allowed_entry(e) for e in bundles))
+        self.assertTrue(all(patcher._framework_of(e) for e in frameworks))
+        self.assertTrue(set(bundles + frameworks) <= set(project["expected_manifests"]))
+        self.assertFalse(set(bundles + frameworks) & set(project["known_vendor_binary_issues"]))
+
+
+class FakeCodesign:
+    def __init__(self, fail_on=None):
+        self.calls, self.fail_on = [], fail_on
+
+    def __call__(self, cmd, capture_output, text):
+        self.calls.append(cmd)
+        failed = self.fail_on is not None and self.fail_on in cmd
+        return unittest.mock.Mock(returncode=1 if failed else 0, stderr="bad signature" if failed else "", stdout="")
+
+
+class FrameworkPatchTest(Workspace):
+    REL = "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy"
+    SIGNED = {"EXPANDED_CODE_SIGN_IDENTITY": "ABCDEF0123", "CODE_SIGNING_ALLOWED": "YES"}
+
+    def run_patch(self, app, entries, env=None, fail_on=None):
+        log, codesign = [], FakeCodesign(fail_on)
+        removed, failed = patcher.patch_frameworks(app, entries, log=log.append,
+                                                   env=self.SIGNED if env is None else env, run=codesign)
+        return removed, failed, log, codesign.calls
+
+    def test_strips_and_resigns_the_embedded_copy(self):
+        app = self.copy("invalid.xcarchive") / APP
+        before = self.read(app / self.REL)
+        removed, failed, _, calls = self.run_patch(app, [self.REL])
+        self.assertEqual((removed, failed), (1, 0))
+        before.pop(KEY)
+        self.assertEqual(self.read(app / self.REL), before)
+        target = str(app / "Frameworks/Vendor.framework")
+        self.assertEqual(calls, [
+            [patcher.CODESIGN, "--force", "--sign", "ABCDEF0123",
+             "--preserve-metadata=identifier,entitlements,flags", "--timestamp=none", target],
+            [patcher.CODESIGN, "--verify", "--strict", target],
+        ])
+
+    def test_signs_each_framework_once(self):
+        app = self.copy("invalid.xcarchive") / APP
+        second = "Frameworks/Vendor.framework/Other.bundle/PrivacyInfo.xcprivacy"
+        (app / second).parent.mkdir()
+        shutil.copy(app / self.REL, app / second)
+        removed, failed, _, calls = self.run_patch(app, [self.REL, second])
+        self.assertEqual((removed, failed, len(calls)), (2, 0, 2))
+
+    def test_unchanged_framework_is_not_resigned(self):
+        app = self.copy("invalid.xcarchive") / APP
+        self.run_patch(app, [self.REL])
+        self.assertEqual(self.run_patch(app, [self.REL])[3], [])
+
+    def test_skips_signing_when_build_is_unsigned(self):
+        for env in ({"CODE_SIGNING_ALLOWED": "NO", "EXPANDED_CODE_SIGN_IDENTITY": "ABC"}, {}):
+            with self.subTest(env=env):
+                app = self.copy("invalid.xcarchive") / APP
+                removed, failed, log, calls = self.run_patch(app, [self.REL], env=env)
+                self.assertEqual((removed, failed, calls), (1, 0, []))
+                self.assertIn("code signing is off", log[-1])
+                shutil.rmtree(self.tmp / "invalid.xcarchive")
+
+    def test_codesign_failure_fails_the_build(self):
+        app = self.copy("invalid.xcarchive") / APP
+        removed, failed, log, calls = self.run_patch(app, [self.REL], fail_on="--verify")
+        self.assertEqual((removed, failed, len(calls)), (1, 1, 2))
+        self.assertIn("bad signature", log[-1])
+
+    def test_refuses_entries_outside_one_embedded_framework(self):
+        app = self.copy("invalid.xcarchive") / APP
+        before = (app / self.REL).read_bytes()
+        for entry in ("Plugin_Plugin.bundle/PrivacyInfo.xcprivacy",
+                      "Frameworks/Vendor.framework/Nested.framework/PrivacyInfo.xcprivacy",
+                      "Frameworks/Vendor.framework/../Lib.framework/PrivacyInfo.xcprivacy",
+                      "Frameworks/PrivacyInfo.xcprivacy"):
+            with self.subTest(entry):
+                removed, failed, log, calls = self.run_patch(app, [entry])
+                self.assertEqual((removed, failed, calls), (0, 1, []))
+                self.assertTrue(log[0].startswith("error: refusing"))
+        self.assertEqual((app / self.REL).read_bytes(), before)
+
+    def test_main_rejects_bad_framework_list(self):
+        bad = self.tmp / "bad.json"
+        bad.write_text('{"strip_empty_accessed_api_types": [], "strip_empty_in_embedded_frameworks": {}}')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(patcher.main([str(FIXTURES / "valid.xcarchive" / APP), "--config", str(bad)]), 1)
 
 
 if __name__ == "__main__":
