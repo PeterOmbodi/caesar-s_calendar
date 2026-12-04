@@ -45,6 +45,27 @@ PURPOSES = {
     "NSPrivacyCollectedDataTypePurposeAppFunctionality",
     "NSPrivacyCollectedDataTypePurposeOther",
 }
+COLLECTED_DATA_TYPES = {
+    f"NSPrivacyCollectedDataType{t}" for t in (
+        "Name", "EmailAddress", "PhoneNumber", "PhysicalAddress", "OtherUserContactInfo",
+        "Health", "Fitness",
+        "PaymentInfo", "CreditInfo", "OtherFinancialInfo",
+        "PreciseLocation", "CoarseLocation",
+        "SensitiveInfo",
+        "Contacts",
+        "EmailsOrTextMessages", "PhotosorVideos", "AudioData", "GameplayContent",
+        "CustomerSupport", "OtherUserContent",
+        "BrowsingHistory",
+        "SearchHistory",
+        "UserID", "DeviceID",
+        "PurchaseHistory",
+        "ProductInteraction", "AdvertisingData", "OtherUsageData",
+        "CrashData", "PerformanceData", "OtherDiagnosticData",
+        "EnvironmentScanning",
+        "Hands", "Head",
+        "OtherDataTypes",
+    )
+}
 COLLECTED_KEYS = (
     "NSPrivacyCollectedDataType",
     "NSPrivacyCollectedDataTypeLinked",
@@ -156,8 +177,8 @@ def check_manifest(rel, data, out):
             if key not in entry:
                 err("MANIFEST-COLLECTED-INCOMPLETE", f"collected type {label} is missing {key}")
         dtype = entry.get("NSPrivacyCollectedDataType")
-        if dtype is not None and (not isinstance(dtype, str) or not dtype.startswith("NSPrivacyCollectedDataType")):
-            err("MANIFEST-BAD-VALUE", f"collected type {label!r} is not an NSPrivacyCollectedDataType identifier")
+        if "NSPrivacyCollectedDataType" in entry and (not isinstance(dtype, str) or dtype not in COLLECTED_DATA_TYPES):
+            err("MANIFEST-BAD-DATA-TYPE", f"collected type {label!r} is not a data type Apple lists")
         for key in ("NSPrivacyCollectedDataTypeLinked", "NSPrivacyCollectedDataTypeTracking"):
             if key in entry and not isinstance(entry[key], bool):
                 err("MANIFEST-BAD-VALUE", f"collected type {label} {key} must be a Boolean")
@@ -166,7 +187,7 @@ def check_manifest(rel, data, out):
             err("MANIFEST-COLLECTED-NO-PURPOSE", f"collected type {label} needs at least one purpose")
             purposes = purposes if isinstance(purposes, list) else []
         for p in purposes:
-            if p not in PURPOSES:
+            if not isinstance(p, str) or p not in PURPOSES:
                 err("MANIFEST-BAD-PURPOSE", f"collected type {label} has unknown purpose {p!r}")
 
     if "NSPrivacyAccessedAPITypes" not in data:
@@ -182,14 +203,15 @@ def check_manifest(rel, data, out):
             err("MANIFEST-BAD-VALUE", f"NSPrivacyAccessedAPITypes[{i}] is not a dictionary")
             continue
         category = api.get("NSPrivacyAccessedAPIType")
-        if category not in REASONS:
+        known_reasons = REASONS.get(category) if isinstance(category, str) else None
+        if known_reasons is None:
             err("MANIFEST-API-BAD-CATEGORY", f"NSPrivacyAccessedAPITypes[{i}] has unknown category {category!r}")
         reasons = api.get("NSPrivacyAccessedAPITypeReasons")
         if not isinstance(reasons, list) or not reasons or not all(isinstance(r, str) and r.strip() for r in reasons):
             err("MANIFEST-API-NO-REASON", f"{category} must list one or more non-empty reason codes")
             continue
         for r in reasons:
-            if category in REASONS and r not in REASONS[category]:
+            if known_reasons is not None and r not in known_reasons:
                 out.append(Finding("warning", "MANIFEST-API-UNKNOWN-REASON", rel,
                                    f"{r} is not a known reason for {category}; confirm against Apple's current list"))
 
@@ -198,7 +220,8 @@ def declared_categories(data):
     apis = data.get("NSPrivacyAccessedAPITypes") if isinstance(data, dict) else None
     if not isinstance(apis, list):
         return set()
-    return {a.get("NSPrivacyAccessedAPIType") for a in apis if isinstance(a, dict)}
+    return {a.get("NSPrivacyAccessedAPIType") for a in apis
+            if isinstance(a, dict) and isinstance(a.get("NSPrivacyAccessedAPIType"), str)}
 
 
 def macho_undefined_symbols(blob):
@@ -278,7 +301,10 @@ def validate(tree, config, allow_known=False):
             out.append(Finding("error", "MANIFEST-UNREADABLE", rel, f"cannot parse ({exc})"))
             continue
         manifests[rel] = data
-        check_manifest(rel, data, out)
+        try:
+            check_manifest(rel, data, out)
+        except Exception as exc:  # one malformed manifest must not hide the report for the others
+            out.append(Finding("error", "VALIDATOR-INTERNAL", rel, f"check failed ({type(exc).__name__}: {exc})"))
 
     if config.get("require_app_manifest", True) and MANIFEST not in manifests:
         out.append(Finding("error", "APP-MANIFEST-MISSING", MANIFEST, "the app bundle has no top-level privacy manifest"))

@@ -137,6 +137,60 @@ class ValidatorTest(Workspace):
                 self.write(app / rel, {**base, **change})
                 self.assertIn(("error", ident, rel), self.findings(app))
 
+    def test_invented_collected_data_type_fails(self):
+        archive = self.copy("valid.xcarchive")
+        rel = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
+        data = self.read(archive / APP / rel)
+        data["NSPrivacyCollectedDataTypes"][0]["NSPrivacyCollectedDataType"] = "NSPrivacyCollectedDataTypeDoesNotExist"
+        self.write(archive / APP / rel, data)
+        self.assertEqual(self.findings(archive), {("error", "MANIFEST-BAD-DATA-TYPE", rel)})
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(validator.main([str(archive), "--config", str(FIXTURES / "config.json")]), 1)
+
+    def test_non_string_values_are_findings_not_crashes(self):
+        archive = self.copy("valid.xcarchive")
+        app = archive / APP
+        sdk = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
+        vendor = "Frameworks/Vendor.framework/PrivacyInfo.xcprivacy"
+        data = self.read(app / sdk)
+        data["NSPrivacyCollectedDataTypes"][0]["NSPrivacyCollectedDataType"] = ["NSPrivacyCollectedDataTypeName"]
+        data["NSPrivacyCollectedDataTypes"][0]["NSPrivacyCollectedDataTypePurposes"] = [{"purpose": "x"}]
+        data[KEY][0]["NSPrivacyAccessedAPIType"] = {"type": "NSPrivacyAccessedAPICategoryUserDefaults"}
+        self.write(app / sdk, data)
+        data = self.read(app / vendor)
+        data[KEY][0]["NSPrivacyAccessedAPIType"] = ["NSPrivacyAccessedAPICategoryFileTimestamp"]
+        self.write(app / vendor, data)
+
+        self.assertEqual(self.findings(archive), {
+            ("error", "MANIFEST-BAD-DATA-TYPE", sdk),
+            ("error", "MANIFEST-BAD-PURPOSE", sdk),
+            ("error", "MANIFEST-API-BAD-CATEGORY", sdk),
+            ("error", "MANIFEST-API-BAD-CATEGORY", vendor),
+            ("error", "FRAMEWORK-REQUIRED-REASON-UNDECLARED", "Frameworks/Vendor.framework"),
+        })
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = validator.main([str(archive), "--config", str(FIXTURES / "config.json"), "--json"])
+        report = json.loads(out.getvalue())
+        self.assertEqual(code, 1)
+        self.assertEqual(report["totals"]["error"], 5)
+        self.assertEqual(report["manifests"], 4)
+
+    def test_unexpected_check_failure_keeps_the_report(self):
+        rel = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
+        original = validator.check_manifest
+
+        def flaky(path, data, out):
+            if path == rel:
+                raise RuntimeError("boom")
+            original(path, data, out)
+
+        with unittest.mock.patch.object(validator, "check_manifest", flaky):
+            found = self.findings(FIXTURES / "invalid.xcarchive")
+        self.assertIn(("error", "VALIDATOR-INTERNAL", rel), found)
+        self.assertIn(("error", "MANIFEST-API-TYPES-EMPTY", "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"), found)
+        self.assertIn(("error", "FRAMEWORK-REQUIRED-REASON-UNDECLARED", "Frameworks/Lib.framework"), found)
+
     def test_unknown_reason_code_is_a_warning(self):
         app = self.copy("valid.xcarchive") / APP
         rel = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
