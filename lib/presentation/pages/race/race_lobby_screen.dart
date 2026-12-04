@@ -24,6 +24,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// What the player tried when a room failed; its error is shown by that action, not on the code field.
+enum _LobbyAction { create, join, solver }
+
 class RaceLobbyScreen extends StatefulWidget {
   const RaceLobbyScreen({super.key, this.initialCode, this.linkCodes});
 
@@ -38,8 +41,21 @@ class RaceLobbyScreen extends StatefulWidget {
 
 class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
   late final TextEditingController _code = TextEditingController(text: widget.initialCode);
+
+  /// The code of the room link that opened or filled the lobby; while the field holds it, joining is the main action.
+  late String? _inviteCode = RaceRoomCode.normalize(widget.initialCode ?? '');
   StreamSubscription<String>? _linkSubscription;
-  String? _error;
+
+  /// Links opened while a room is on top go to it; see [RaceRoomScreen.onSwitchRoom].
+  final _roomLinkCodes = StreamController<String>.broadcast();
+
+  /// The latest link that came while a room was open, to put in the field when the player is back here.
+  String? _laterLinkCode;
+
+  /// A room the player chose to go to from the room on top.
+  String? _switchCode;
+  var _isRoomOpen = false;
+  ({_LobbyAction action, String text})? _failure;
   final _scroll = ScrollController();
   var _isEmblemShown = true;
   double _tail = 0;
@@ -54,6 +70,7 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
   @override
   void dispose() {
     unawaited(_linkSubscription?.cancel());
+    unawaited(_roomLinkCodes.close());
     _code.dispose();
     _scroll.dispose();
     super.dispose();
@@ -105,21 +122,30 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
     return false;
   }
 
-  // A link must not pull the player out of a room or a race.
+  // Here a link fills the field; over a room it is the room's to decide, and it is kept for the way back.
   void _onLinkCode(final String code) {
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!mounted) {
       return;
     }
-    setState(() {
-      _code.text = code;
-      _error = null;
-    });
+    // A sheet or a dialog over the lobby does not hide the field.
+    if (!_isRoomOpen) {
+      _fillInvite(code);
+      return;
+    }
+    _laterLinkCode = code;
+    _roomLinkCodes.add(code);
   }
+
+  void _fillInvite(final String code) => setState(() {
+    _code.text = code;
+    _inviteCode = RaceRoomCode.normalize(code);
+    _failure = null;
+  });
 
   Future<void> _join() async {
     final code = RaceRoomCode.normalize(_code.text);
     if (code == null) {
-      setState(() => _error = S.current.raceErrorBadCode);
+      setState(() => _failure = (action: _LobbyAction.join, text: S.current.raceErrorBadCode));
       return;
     }
     await _openRoom(code);
@@ -146,18 +172,47 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
       return;
     }
     final profile = _profile();
-    setState(() => _error = null);
+    final action = solverLevel != null
+        ? _LobbyAction.solver
+        : code == null
+        ? _LobbyAction.create
+        : _LobbyAction.join;
+    setState(() => _failure = null);
+    _isRoomOpen = true;
     final error =
         await Navigator.of(
           context,
         ).push(
           MaterialPageRoute<String>(
-            builder: (_) => RaceRoomScreen(profile: profile, code: code, solverLevel: solverLevel),
+            builder: (_) => RaceRoomScreen(
+              profile: profile,
+              code: code,
+              solverLevel: solverLevel,
+              linkCodes: _roomLinkCodes.stream,
+              onSwitchRoom: (final next) => _switchCode = next,
+            ),
           ),
         );
-    if (mounted) {
-      setState(() => _error = error);
+    _isRoomOpen = false;
+    if (!mounted) {
+      return;
     }
+    final switchCode = _switchCode;
+    final laterCode = _laterLinkCode;
+    _switchCode = null;
+    _laterLinkCode = null;
+    if (switchCode != null) {
+      _fillInvite(switchCode);
+      await _openRoom(switchCode);
+      return;
+    }
+    setState(() {
+      _failure = error == null ? null : (action: action, text: error);
+      if (laterCode != null) {
+        _code.text = laterCode;
+        _inviteCode = RaceRoomCode.normalize(laterCode);
+      }
+    });
   }
 
   Future<void> _raceSolver() async {
@@ -166,6 +221,8 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
       await _openRoom(null, solverLevel: level);
     }
   }
+
+  String? _errorFor(final _LobbyAction action) => _failure?.action == action ? _failure?.text : null;
 
   @override
   Widget build(final BuildContext context) {
@@ -209,7 +266,9 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
                     if (isSignedIn)
                       _EntryForm(
                         code: _code,
-                        error: _error,
+                        inviteCode: _inviteCode,
+                        createError: _errorFor(_LobbyAction.create),
+                        joinError: _errorFor(_LobbyAction.join),
                         onCreate: () => _openRoom(null),
                         onJoin: _join,
                       )
@@ -224,11 +283,7 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
                       onPressed: () => unawaited(_raceSolver()),
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      S.current.raceVsSolverHint,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, height: 18 / 13, color: colors.textSecondary),
-                    ),
+                    _ActionNote(hint: S.current.raceVsSolverHint, error: _errorFor(_LobbyAction.solver)),
                     const RaceStoreLinks(),
                     const Spacer(),
                     const SizedBox(height: 24),
@@ -334,34 +389,75 @@ class _TitleEmblem extends StatelessWidget {
 }
 
 class _EntryForm extends StatelessWidget {
-  const _EntryForm({required this.code, required this.error, required this.onCreate, required this.onJoin});
+  const _EntryForm({
+    required this.code,
+    required this.inviteCode,
+    required this.createError,
+    required this.joinError,
+    required this.onCreate,
+    required this.onJoin,
+  });
 
   final TextEditingController code;
-  final String? error;
+  final String? inviteCode;
+  final String? createError;
+  final String? joinError;
   final VoidCallback onCreate;
   final VoidCallback onJoin;
+
+  // An invitation is there to be accepted: its join button is the filled one. Editing the code gives creating back.
+  @override
+  Widget build(final BuildContext context) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: code,
+    builder: (final context, final value, _) {
+      final inviteCode = this.inviteCode;
+      final isInvited = inviteCode != null && RaceRoomCode.normalize(value.text) == inviteCode;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton(
+            variant: isInvited ? AppButtonVariant.outlined : AppButtonVariant.filled,
+            size: AppButtonSize.large,
+            expand: true,
+            label: S.current.raceCreate,
+            onPressed: onCreate,
+          ),
+          const SizedBox(height: 12),
+          _ActionNote(hint: S.current.raceCreateHint, error: createError),
+          const _OrDivider(),
+          _CodeField(controller: code, error: joinError, onSubmitted: onJoin),
+          const SizedBox(height: 12),
+          AppButton(
+            variant: isInvited ? AppButtonVariant.filled : AppButtonVariant.outlined,
+            size: AppButtonSize.large,
+            expand: true,
+            label: S.current.raceJoin,
+            onPressed: onJoin,
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// The hint under an action button; an error of that action takes its place.
+class _ActionNote extends StatelessWidget {
+  const _ActionNote({required this.hint, required this.error});
+
+  final String hint;
+  final String? error;
 
   @override
   Widget build(final BuildContext context) {
     final colors = GameColors.of(context);
-    final hint = TextStyle(fontSize: 13, height: 18 / 13, color: colors.textSecondary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppButton(size: AppButtonSize.large, expand: true, label: S.current.raceCreate, onPressed: onCreate),
-        const SizedBox(height: 12),
-        Text(S.current.raceCreateHint, textAlign: TextAlign.center, style: hint),
-        const _OrDivider(),
-        _CodeField(controller: code, error: error, onSubmitted: onJoin),
-        const SizedBox(height: 12),
-        AppButton(
-          variant: AppButtonVariant.outlined,
-          size: AppButtonSize.large,
-          expand: true,
-          label: S.current.raceJoin,
-          onPressed: onJoin,
-        ),
-      ],
+    final error = this.error;
+    return Semantics(
+      liveRegion: error != null,
+      child: Text(
+        error ?? hint,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, height: 18 / 13, color: error == null ? colors.textSecondary : colors.bad),
+      ),
     );
   }
 }
