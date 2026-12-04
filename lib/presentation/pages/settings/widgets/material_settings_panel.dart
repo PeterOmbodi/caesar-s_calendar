@@ -204,13 +204,11 @@ class MaterialSettingsPanel extends StatelessWidget {
               FutureBuilder(
                 future: PackageInfo.fromPlatform(),
                 builder: (final context, final snapshot) => snapshot.hasData
-                    ? AppCheckSecretTap(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                          child: Text(
-                            'Version ${snapshot.data!.version}+${snapshot.data!.buildNumber}',
-                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                          ),
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: Text(
+                          'Version ${snapshot.data!.version}+${snapshot.data!.buildNumber}',
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       )
                     : const SizedBox.shrink(),
