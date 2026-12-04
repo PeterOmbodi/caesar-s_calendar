@@ -1,0 +1,12 @@
+{
+  "strip_empty_accessed_api_types": ["Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"],
+  "known_vendor_binary_issues": {
+    "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy": "fixture: vendor-signed binary"
+  },
+  "expected_manifests": [
+    "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy",
+    "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy",
+    "Frameworks/Vendor.framework/PrivacyInfo.xcprivacy"
+  ],
+  "require_app_manifest": true
+}

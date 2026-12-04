@@ -36,6 +36,7 @@ dependencies:
   liquid_glass_widgets: ^1.14.0
   package_info_plus: ^10.1.0
   drift: ^2.34.0
+  sqlite3: ^3.6.0
   path: ^1.9.1
   crypto: ^3.0.7
   exact_cover_dlx:
@@ -70,6 +71,14 @@ dev_dependencies:
   intl_utils: ^2.8.15
   intl_utils_formatter: ^1.0.1
   drift_dev: ^2.34.0
+
+# iOS uses the system SQLite, so no embedded sqlite3.framework needs its own privacy manifest.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        ios: system
+        default: sqlite3
 
 flutter_launcher_icons:
   android: true

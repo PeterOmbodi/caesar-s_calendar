@@ -1,0 +1,248 @@
+"""Tests for tool/validate_ios_privacy.py and tool/patch_ios_privacy_manifests.py.
+
+Run: python3 -m unittest discover -s tool/test/ios_privacy
+"""
+import importlib.util
+import io
+import json
+import os
+import plistlib
+import shutil
+import struct
+import tempfile
+import unittest
+import unittest.mock
+import zipfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TOOL = HERE.parents[1]
+FIXTURES = HERE / "fixtures"
+CONFIG = json.loads((FIXTURES / "config.json").read_text())
+APP = "Products/Applications/Runner.app"
+KEY = "NSPrivacyAccessedAPITypes"
+
+
+def _load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, TOOL / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+validator = _load("validate_ios_privacy", "validate_ios_privacy.py")
+patcher = _load("patch_ios_privacy_manifests", "patch_ios_privacy_manifests.py")
+
+
+def macho(symbols):
+    strtab = b"\0" + b"".join(s.encode() + b"\0" for s in symbols)
+    nlist, strx = b"", 1
+    for s in symbols:
+        nlist += struct.pack("<IBBhQ", strx, 0x01, 0, 0, 0)
+        strx += len(s) + 1
+    symoff = 56
+    header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, 1, 24, 0, 0)
+    symtab = struct.pack("<IIIIII", 2, 24, symoff, len(symbols), symoff + len(nlist), len(strtab))
+    return header + symtab + nlist + strtab
+
+
+class Workspace(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def copy(self, fixture):
+        dst = self.tmp / fixture
+        shutil.copytree(FIXTURES / fixture, dst)
+        return dst
+
+    @staticmethod
+    def read(path):
+        return plistlib.loads(path.read_bytes())
+
+    @staticmethod
+    def write(path, data, fmt=plistlib.FMT_XML):
+        path.write_bytes(plistlib.dumps(data, fmt=fmt))
+
+    def findings(self, target, config=CONFIG, allow_known=False):
+        found, _ = validator.validate(validator.AppTree.open(target), config, allow_known)
+        return {(f.severity, f.ident, f.path) for f in found}
+
+
+class ValidatorTest(Workspace):
+    def test_valid_archive_is_clean(self):
+        self.assertEqual(self.findings(FIXTURES / "valid.xcarchive"), set())
+
+    def test_invalid_archive_reports_each_problem(self):
+        self.assertEqual(self.findings(FIXTURES / "invalid.xcarchive"), {
+            ("error", "APP-MANIFEST-MISSING", "PrivacyInfo.xcprivacy"),
+            ("error", "MANIFEST-API-TYPES-EMPTY", "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"),
+            ("error", "MANIFEST-API-TYPES-EMPTY",
+             "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy"),
+            ("error", "MANIFEST-MISSING", "Frameworks/Vendor.framework/PrivacyInfo.xcprivacy"),
+            ("warning", "MANIFEST-UNLISTED",
+             "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy"),
+            ("error", "FRAMEWORK-REQUIRED-REASON-UNDECLARED", "Frameworks/Lib.framework"),
+        })
+
+    def test_undeclared_categories_are_reported_separately(self):
+        tree = validator.AppTree.open(FIXTURES / "invalid.xcarchive")
+        found, _ = validator.validate(tree, CONFIG)
+        messages = [f.message for f in found if f.ident == "FRAMEWORK-REQUIRED-REASON-UNDECLARED"]
+        self.assertEqual(sorted(messages), [
+            "imports fstat (NSPrivacyAccessedAPICategoryFileTimestamp) but has no privacy manifest",
+            "imports statfs (NSPrivacyAccessedAPICategoryDiskSpace) but has no privacy manifest",
+        ])
+
+    def test_allow_known_downgrades_only_listed_vendor_manifest(self):
+        found = self.findings(FIXTURES / "invalid.xcarchive", allow_known=True)
+        self.assertIn(("accepted", "MANIFEST-API-TYPES-EMPTY",
+                       "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy"), found)
+        self.assertIn(("error", "MANIFEST-API-TYPES-EMPTY", "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"), found)
+
+    def test_ipa_input(self):
+        ipa = self.tmp / "App.ipa"
+        app = FIXTURES / "valid.xcarchive" / APP
+        with zipfile.ZipFile(ipa, "w") as zf:
+            for path in app.rglob("*"):
+                if path.is_file():
+                    zf.write(path, f"Payload/Runner.app/{path.relative_to(app).as_posix()}")
+        self.assertEqual(self.findings(ipa), set())
+
+    def test_framework_declaring_wrong_category(self):
+        app = self.copy("valid.xcarchive") / APP
+        (app / "Frameworks/Vendor.framework/Vendor").write_bytes(macho(["_stat", "_statfs"]))
+        self.assertEqual(self.findings(app),
+                         {("error", "FRAMEWORK-REQUIRED-REASON-UNDECLARED", "Frameworks/Vendor.framework")})
+
+    def test_manifest_value_rules(self):
+        app = self.copy("valid.xcarchive") / APP
+        rel = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
+        base = self.read(app / rel)
+        cases = {
+            "MANIFEST-UNKNOWN-KEY": {"NSPrivacyTrackingEnabled": True},
+            "MANIFEST-TRACKING-NO-DOMAINS": {"NSPrivacyTracking": True},
+            "MANIFEST-DOMAINS-NO-TRACKING": {"NSPrivacyTrackingDomains": ["ads.example.com"]},
+            "MANIFEST-BAD-DOMAIN": {"NSPrivacyTracking": True, "NSPrivacyTrackingDomains": ["https://ads.example.com/"]},
+            "MANIFEST-API-NO-REASON": {KEY: [{"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+                                              "NSPrivacyAccessedAPITypeReasons": []}]},
+            "MANIFEST-API-BAD-CATEGORY": {KEY: [{"NSPrivacyAccessedAPIType": "UserDefaults",
+                                                 "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}]},
+            "MANIFEST-COLLECTED-NO-PURPOSE": {"NSPrivacyCollectedDataTypes": [
+                dict(base["NSPrivacyCollectedDataTypes"][0], NSPrivacyCollectedDataTypePurposes=[])]},
+        }
+        for ident, change in cases.items():
+            with self.subTest(ident):
+                self.write(app / rel, {**base, **change})
+                self.assertIn(("error", ident, rel), self.findings(app))
+
+    def test_unknown_reason_code_is_a_warning(self):
+        app = self.copy("valid.xcarchive") / APP
+        rel = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
+        data = self.read(app / rel)
+        data[KEY][0]["NSPrivacyAccessedAPITypeReasons"] = ["ZZZZ.1"]
+        self.write(app / rel, data)
+        self.assertEqual(self.findings(app), {("warning", "MANIFEST-API-UNKNOWN-REASON", rel)})
+
+    def test_unreadable_manifest(self):
+        app = self.copy("valid.xcarchive") / APP
+        (app / "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy").write_text("<plist><dict><key>")
+        self.assertIn(("error", "MANIFEST-UNREADABLE", "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"),
+                      self.findings(app))
+
+    def test_exit_codes(self):
+        config = str(FIXTURES / "config.json")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(validator.main([str(FIXTURES / "valid.xcarchive"), "--config", config]), 0)
+            self.assertEqual(validator.main([str(FIXTURES / "invalid.xcarchive"), "--config", config]), 1)
+        with redirect_stdout(io.StringIO()), unittest.mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(validator.main([str(self.tmp / "missing.xcarchive"), "--config", config]), 2)
+
+
+class PatchTest(Workspace):
+    def patch(self, app, entries):
+        log = []
+        removed, failed = patcher.patch(app, entries, log=log.append)
+        return removed, failed, log
+
+    def test_removes_only_empty_array_and_keeps_other_keys(self):
+        app = self.copy("invalid.xcarchive") / APP
+        rel = "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"
+        before = self.read(app / rel)
+        removed, failed, _ = self.patch(app, [rel])
+        self.assertEqual((removed, failed), (1, 0))
+        before.pop(KEY)
+        self.assertEqual(self.read(app / rel), before)
+        found = self.findings(app)
+        self.assertNotIn(("error", "MANIFEST-API-TYPES-EMPTY", rel), found)
+
+    def test_second_run_changes_nothing(self):
+        app = self.copy("invalid.xcarchive") / APP
+        rel = "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"
+        self.patch(app, [rel])
+        snapshot = (app / rel).read_bytes()
+        self.assertEqual(self.patch(app, [rel])[:2], (0, 0))
+        self.assertEqual((app / rel).read_bytes(), snapshot)
+
+    def test_refuses_framework_manifests(self):
+        app = self.copy("invalid.xcarchive") / APP
+        rel = "Frameworks/Vendor.framework/Vendor_Privacy.bundle/PrivacyInfo.xcprivacy"
+        before = (app / rel).read_bytes()
+        for entry in (rel, "Other.bundle/Nested.framework/PrivacyInfo.xcprivacy", "../PrivacyInfo.xcprivacy"):
+            with self.subTest(entry):
+                removed, failed, log = self.patch(app, [entry])
+                self.assertEqual((removed, failed), (0, 1))
+                self.assertTrue(log[0].startswith("error: refusing"))
+        self.assertEqual((app / rel).read_bytes(), before)
+
+    def test_leaves_non_empty_declarations_untouched(self):
+        app = self.copy("valid.xcarchive") / APP
+        rel = "Sdk_Sdk.bundle/PrivacyInfo.xcprivacy"
+        before = (app / rel).read_bytes()
+        removed, failed, log = self.patch(app, [rel])
+        self.assertEqual((removed, failed), (0, 0))
+        self.assertEqual((app / rel).read_bytes(), before)
+        self.assertIn("now declares 1 API type", log[0])
+
+    def test_missing_manifest_is_a_warning(self):
+        app = self.copy("valid.xcarchive") / APP
+        removed, failed, log = self.patch(app, ["Gone_Gone.bundle/PrivacyInfo.xcprivacy"])
+        self.assertEqual((removed, failed), (0, 0))
+        self.assertTrue(log[0].startswith("warning:"))
+
+    def test_keeps_binary_format(self):
+        app = self.copy("invalid.xcarchive") / APP
+        rel = "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"
+        self.write(app / rel, self.read(app / rel), fmt=plistlib.FMT_BINARY)
+        self.patch(app, [rel])
+        raw = (app / rel).read_bytes()
+        self.assertTrue(raw.startswith(b"bplist"))
+        self.assertNotIn(KEY, plistlib.loads(raw))
+
+    def test_refuses_symlinked_manifest(self):
+        app = self.copy("invalid.xcarchive") / APP
+        rel = "Plugin_Plugin.bundle/PrivacyInfo.xcprivacy"
+        target = self.tmp / "outside.xcprivacy"
+        shutil.move(str(app / rel), target)
+        os.symlink(target, app / rel)
+        self.assertEqual(self.patch(app, [rel])[:2], (0, 1))
+        self.assertIn(KEY, self.read(target))
+
+    def test_main_rejects_bad_config(self):
+        bad = self.tmp / "bad.json"
+        bad.write_text('{"strip_empty_accessed_api_types": "x"}')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(patcher.main([str(FIXTURES / "valid.xcarchive" / APP), "--config", str(bad)]), 1)
+
+    def test_project_config_lists_only_resource_bundles(self):
+        project = json.loads((TOOL / "ios_privacy_manifests.json").read_text())
+        entries = project["strip_empty_accessed_api_types"]
+        self.assertTrue(entries)
+        self.assertTrue(all(patcher._allowed_entry(e) for e in entries))
+        self.assertTrue(set(entries) <= set(project["expected_manifests"]))
+        self.assertFalse(set(entries) & set(project["known_vendor_binary_issues"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
