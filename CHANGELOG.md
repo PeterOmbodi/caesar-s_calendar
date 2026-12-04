@@ -1,3 +1,7 @@
+## 1.14.7+55
+- iOS: fixed the privacy declarations of the bundled libraries for App Store review
+- iOS: the game history uses the system SQLite
+
 ## 1.14.6+54
 - keep the name shared on the first Apple sign-in; without a name, the account shows its ranking nickname instead of a question mark
 - a race goes on when the opponent drops out or gives up
