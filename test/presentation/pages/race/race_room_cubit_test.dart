@@ -101,11 +101,13 @@ void main() {
     });
 
     test('host deletion closes an active race for the opponent and stops progress writes', () async {
-      await open(_room(
-        hostUid: 'host',
-        status: RaceRoomStatus.playing,
-        players: [_player('host'), _player('me', joinedAt: 2000)],
-      ));
+      await open(
+        _room(
+          hostUid: 'host',
+          status: RaceRoomStatus.playing,
+          players: [_player('host'), _player('me', joinedAt: 2000)],
+        ),
+      );
       cubit.reportProgress(1);
       cubit.reportProgress(2);
       repository.emit(null);
