@@ -124,12 +124,23 @@ class _RaceRoomScreenState extends State<RaceRoomScreen> {
     Navigator.of(context).pop();
   }
 
+  // A dialog over the room, such as the question about another room, goes first: otherwise it would get the message.
+  void _close(final String message) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) {
+      return;
+    }
+    Navigator.of(context)
+      ..popUntil((final top) => top == route)
+      ..pop(message);
+  }
+
   void _onState(final BuildContext context, final RaceRoomState state) {
     switch (state.phase) {
       case RaceRoomPhase.failed:
-        Navigator.of(context).pop((state.failure ?? RaceRoomFailure.unknown).text);
+        _close((state.failure ?? RaceRoomFailure.unknown).text);
       case RaceRoomPhase.closed:
-        Navigator.of(context).pop(S.current.raceRoomClosed);
+        _close(S.current.raceRoomClosed);
       case RaceRoomPhase.entering:
       case RaceRoomPhase.open:
         final room = state.room;
