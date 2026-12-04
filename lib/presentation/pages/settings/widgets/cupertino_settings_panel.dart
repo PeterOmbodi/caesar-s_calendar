@@ -199,13 +199,11 @@ class CupertinoSettingsPanel extends StatelessWidget {
                     FutureBuilder(
                       future: PackageInfo.fromPlatform(),
                       builder: (final context, final snapshot) => snapshot.hasData
-                          ? AppCheckSecretTap(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                                child: Text(
-                                  'Version ${snapshot.data!.version}+${snapshot.data!.buildNumber}',
-                                  style: TextStyle(fontSize: 13, color: secondary),
-                                ),
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                              child: Text(
+                                'Version ${snapshot.data!.version}+${snapshot.data!.buildNumber}',
+                                style: TextStyle(fontSize: 13, color: secondary),
                               ),
                             )
                           : const SizedBox.shrink(),

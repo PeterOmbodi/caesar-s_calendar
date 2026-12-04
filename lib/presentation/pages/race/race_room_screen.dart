@@ -19,6 +19,7 @@ import 'package:caesar_puzzle/presentation/pages/race/widgets/race_store_links.d
 import 'package:caesar_puzzle/presentation/pages/race/widgets/room_code_card.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_display.dart';
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
+import 'package:caesar_puzzle/presentation/widgets/confirm_dialog.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_button.dart';
 import 'package:caesar_puzzle/presentation/widgets/inset_section.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,7 +27,14 @@ import 'package:material_ui/material_ui.dart';
 
 /// Pops with a message when the room could not be entered or is gone.
 class RaceRoomScreen extends StatefulWidget {
-  const RaceRoomScreen({super.key, required this.profile, this.code, this.solverLevel});
+  const RaceRoomScreen({
+    super.key,
+    required this.profile,
+    this.code,
+    this.solverLevel,
+    this.linkCodes,
+    this.onSwitchRoom,
+  });
 
   final RaceProfile profile;
 
@@ -35,6 +43,12 @@ class RaceRoomScreen extends StatefulWidget {
 
   /// A race against the solver on this device; it starts by itself, without the lobby.
   final SolverLevel? solverLevel;
+
+  /// Codes of room links opened while this screen is open.
+  final Stream<String>? linkCodes;
+
+  /// Called with the code of another room the player chose to go to, just before this screen pops.
+  final ValueChanged<String>? onSwitchRoom;
 
   @override
   State<RaceRoomScreen> createState() => _RaceRoomScreenState();
@@ -51,24 +65,82 @@ class _RaceRoomScreenState extends State<RaceRoomScreen> {
     null => getIt<RaceRoomRepository>(),
   });
 
+  StreamSubscription<String>? _linkSubscription;
+  var _isSwitching = false;
+
   @override
   void initState() {
     super.initState();
+    _linkSubscription = widget.linkCodes?.listen((final code) => unawaited(_onLinkCode(code)));
     unawaited(_cubit.enter(profile: widget.profile, code: widget.code));
   }
 
   @override
   void dispose() {
+    unawaited(_linkSubscription?.cancel());
     unawaited(_cubit.close());
     super.dispose();
+  }
+
+  // A link to another room takes the player there from the waiting room: at once when nobody else is in it,
+  // after a question when somebody is. A race under way is not interrupted; the lobby keeps the code for after it.
+  Future<void> _onLinkCode(final String code) async {
+    final room = _cubit.state.room;
+    if (!mounted || _isSwitching || !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return;
+    }
+    // A room still being entered is not left halfway; the lobby keeps the code for the way back.
+    if (room == null || room.code == code || room.status != RaceRoomStatus.lobby) {
+      return;
+    }
+    final hasOthers = room.players.any((final player) => player.uid != _cubit.uid);
+    if (hasOthers && widget.solverLevel == null) {
+      _isSwitching = true;
+      final isConfirmed = await ConfirmDialog.show(
+        context,
+        title: S.current.raceSwitchRoomTitle(code),
+        message: S.current.raceSwitchRoomMessage,
+        cancelLabel: MaterialLocalizations.of(context).cancelButtonLabel,
+        confirmLabel: S.current.raceJoin,
+      );
+      _isSwitching = false;
+      if (!mounted) {
+        return;
+      }
+      final current = _cubit.state.room;
+      // The race may have started while the question was open.
+      if (!isConfirmed || (current != null && current.status != RaceRoomStatus.lobby)) {
+        return;
+      }
+    }
+    // Leave before the next room is entered: a leave that ends after the entry began takes the connection down
+    // under it, and the entry never completes.
+    _isSwitching = true;
+    await _cubit.leave();
+    if (!mounted) {
+      return;
+    }
+    widget.onSwitchRoom?.call(code);
+    Navigator.of(context).pop();
+  }
+
+  // A dialog over the room, such as the question about another room, goes first: otherwise it would get the message.
+  void _close(final String message) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) {
+      return;
+    }
+    Navigator.of(context)
+      ..popUntil((final top) => top == route)
+      ..pop(message);
   }
 
   void _onState(final BuildContext context, final RaceRoomState state) {
     switch (state.phase) {
       case RaceRoomPhase.failed:
-        Navigator.of(context).pop((state.failure ?? RaceRoomFailure.unknown).text);
+        _close((state.failure ?? RaceRoomFailure.unknown).text);
       case RaceRoomPhase.closed:
-        Navigator.of(context).pop(S.current.raceRoomClosed);
+        _close(S.current.raceRoomClosed);
       case RaceRoomPhase.entering:
       case RaceRoomPhase.open:
         final room = state.room;

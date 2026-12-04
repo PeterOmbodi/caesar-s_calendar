@@ -182,20 +182,56 @@ class PuzzleHeaderTexts extends StatelessWidget {
   }
 }
 
+/// The head alone does not say "race" to a new player, so the button carries its name.
 class _RaceButton extends StatelessWidget {
   const _RaceButton({super.key, required this.onPressed});
+
+  // Long names shrink rather than push the date aside.
+  static const double _labelMaxWidth = 60;
 
   final VoidCallback onPressed;
 
   @override
-  Widget build(final BuildContext context) => GlassCircleButton(
-    tooltip: S.current.raceTitle,
-    onPressed: onPressed,
-    child: Hero(
-      tag: raceHeadHeroTag,
-      child: RomanHeadIcon(rank: RomanRank.centurion, color: GameColors.of(context).icon, size: 36),
-    ),
-  );
+  Widget build(final BuildContext context) {
+    final colors = GameColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GlassCircleButton(
+          tooltip: S.current.raceTitle,
+          onPressed: onPressed,
+          child: Hero(
+            tag: raceHeadHeroTag,
+            child: RomanHeadIcon(rank: RomanRank.centurion, color: colors.icon, size: 36),
+          ),
+        ),
+        const SizedBox(height: 3),
+        // The button already reads its name to a screen reader.
+        ExcludeSemantics(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onPressed,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _labelMaxWidth),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  S.current.raceTitle,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 14 / 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _SettingsButton extends StatelessWidget {

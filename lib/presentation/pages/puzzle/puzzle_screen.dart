@@ -10,10 +10,12 @@ import 'package:caesar_puzzle/generated/l10n.dart';
 import 'package:caesar_puzzle/injection.dart';
 import 'package:caesar_puzzle/presentation/layout/game_layout_plan.dart';
 import 'package:caesar_puzzle/presentation/layout/screen_spec.dart';
+import 'package:caesar_puzzle/presentation/pages/puzzle/launch_greeting.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/layouts/board_layouts_cubit.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/puzzle_haptics.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/puzzle_settings_panel_controller.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/puzzle_sounds.dart';
+import 'package:caesar_puzzle/presentation/pages/puzzle/race_intro.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/start_card.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/widgets/confetti_view.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/widgets/puzzle_header.dart';
@@ -69,8 +71,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   var _isInitialized = false;
   var _isStartCardOpen = false;
   var _isPieceTipRequested = false;
-  var _hasGreeted = false;
-  var _isGreetingDone = false;
+  late final LaunchGreeting _greeting;
   var _isRacing = false;
   double _headerHeight = 0;
 
@@ -105,6 +106,20 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
         _sounds.playClick();
       }
     });
+    var isFirstRun = false;
+    _greeting = LaunchGreeting(
+      showStartCard: () async {
+        isFirstRun = settings.state.completedOnboardingVersion == 0;
+        if (isFirstRun) {
+          await RaceIntro.markNewPlayer();
+        }
+        await _maybeShowStartCard();
+      },
+      initialLinkCode: _roomLinks.initialCode,
+      openLobby: (final code) => _openRace(code: code),
+      showRaceIntro: () => _showRaceIntro(isFirstRun: isFirstRun),
+      isActive: () => mounted,
+    );
     _roomLinkSubscription = _roomLinks.codes.listen(_onRoomLink);
     _isInitialized = true;
   }
@@ -143,7 +158,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                 BlocListener<PuzzleBloc, PuzzleState>(
                   listenWhen: (final ps, final cs) =>
                       ps.status == GameStatus.initializing && cs.status != GameStatus.initializing,
-                  listener: (final context, final state) => _greet(),
+                  listener: (final context, final state) => unawaited(_greeting.run()),
                 ),
                 BlocListener<PuzzleBloc, PuzzleState>(
                   listenWhen: (final ps, final cs) =>
@@ -357,9 +372,9 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     _isRacing = false;
   }
 
-  // The launching link is taken by _greet; one that arrives while racing goes to the lobby, which drops it in a room.
+  // Until the greeting has looked at links it keeps the code; then a link opens the lobby, or goes to the open one.
   void _onRoomLink(final String code) {
-    if (!_isGreetingDone || !mounted) {
+    if (!mounted || _greeting.holdEarlyLink(code)) {
       return;
     }
     if (_isRacing) {
@@ -369,43 +384,13 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     }
   }
 
-  // Once per launch: the first-run card, then a room link's lobby or the note about the new button.
-  Future<void> _greet() async {
-    if (_hasGreeted) {
+  Future<void> _showRaceIntro({required final bool isFirstRun}) async {
+    // The header may have just been rebuilt for the level picked on the first-run card.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _isRacing) {
       return;
     }
-    _hasGreeted = true;
-    final isFirstRun = context.read<SettingsCubit>().state.completedOnboardingVersion == 0;
-    await _maybeShowStartCard();
-    if (!mounted) {
-      return;
-    }
-    final linkCode = await _roomLinks.initialCode();
-    _isGreetingDone = true;
-    if (!mounted) {
-      return;
-    }
-    if (linkCode != null) {
-      await _openRace(code: linkCode);
-    } else if (!isFirstRun) {
-      await _showRaceIntro();
-    }
-  }
-
-  Future<void> _showRaceIntro() async {
-    final button = _raceButtonKey.currentContext?.findRenderObject() as RenderBox?;
-    if (button == null || !button.hasSize) {
-      return;
-    }
-    await CoachMark.showOnce(
-      context: context,
-      storageKey: 'tip_seen_race_button',
-      anchor: button.localToGlobal(Offset.zero) & button.size,
-      title: S.current.raceIntroTitle,
-      message: S.current.raceIntroMessage,
-      actionLabel: S.current.ok,
-      canCancel: false,
-    );
+    await RaceIntro.show(context: context, anchorKey: _raceButtonKey, isFirstRun: isFirstRun);
   }
 
   Future<void> _maybeShowStartCard() async {

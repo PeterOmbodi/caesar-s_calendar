@@ -27,39 +27,3 @@ class _AppCheckStatusDialogState extends State<_AppCheckStatusDialog> {
     actions: [AdaptiveDialogAction(onPressed: () => Navigator.of(context).pop(), child: Text(S.current.ok))],
   );
 }
-
-/// Opens the App Check status after [taps] quick taps on [child]: the only way to reach it in a release build.
-class AppCheckSecretTap extends StatefulWidget {
-  const AppCheckSecretTap({super.key, required this.child, this.taps = 7});
-
-  final Widget child;
-  final int taps;
-
-  @override
-  State<AppCheckSecretTap> createState() => _AppCheckSecretTapState();
-}
-
-class _AppCheckSecretTapState extends State<AppCheckSecretTap> {
-  static const _maxGap = Duration(seconds: 1);
-
-  int _count = 0;
-  DateTime? _lastTap;
-
-  void _onTap() {
-    final now = DateTime.now();
-    final last = _lastTap;
-    _count = last != null && now.difference(last) <= _maxGap ? _count + 1 : 1;
-    _lastTap = now;
-    if (_count < widget.taps) return;
-    _count = 0;
-    showAppCheckStatus(context);
-  }
-
-  @override
-  Widget build(final BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    excludeFromSemantics: true,
-    onTap: _onTap,
-    child: widget.child,
-  );
-}

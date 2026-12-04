@@ -22,7 +22,7 @@ extension PuzzleBlocSolutionsPart on PuzzleBloc {
             date: state.selectedDate,
           )
           .then((final solutions) {
-            if (run != _solveRun) {
+            if (run != _solveRun || isClosed) {
               return;
             }
             debugPrint(

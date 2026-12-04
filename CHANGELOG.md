@@ -1,3 +1,13 @@
+## 1.14.8+56
+- new players see a note on the race button after the first-run card: race a friend or a bot, no account needed
+- the race button has a caption
+- a room link opens its lobby even if it comes while the first-run card is open
+- a lobby opened by a room link highlights Join the game
+- an error from creating a game or racing a bot shows under that button, not under the room code
+- a room link opened while waiting in another room takes you to the new room; if an opponent is already there, you are asked first; during a race the code waits in the lobby
+- fix an endless spinner when moving to another room by a link
+- remove the hidden App Check status from the version line in Settings
+
 ## 1.14.7+55
 - iOS: fixed the privacy declarations of the bundled libraries for App Store review
 - iOS: the game history uses the system SQLite
