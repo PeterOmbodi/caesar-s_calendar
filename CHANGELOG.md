@@ -1,3 +1,6 @@
+## 1.14.9+57
+- the race button is hidden while you edit the board layout
+
 ## 1.14.8+56
 - new players see a note on the race button after the first-run card: race a friend or a bot, no account needed
 - the race button has a caption
