@@ -55,7 +55,7 @@ class GlassChrome extends GameChrome {
     if (spec.toolbar == ToolbarPlacement.labeledRail) {
       final rail = actions.isEmpty ? null : _LabeledRail(actions: actions, onInvoke: onInvoke);
       return Align(
-        alignment: Alignment.topLeft,
+        alignment: accessory == null ? Alignment.bottomLeft : Alignment.topLeft,
         child: Padding(
           padding: const EdgeInsets.all(sideRailMargin),
           // The accessory on top and the rail at the bottom of the screen.

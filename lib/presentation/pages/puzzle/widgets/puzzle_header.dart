@@ -51,8 +51,6 @@ class PuzzleHeader extends StatelessWidget {
   @override
   Widget build(final BuildContext context) {
     final colors = GameColors.of(context);
-    final spec = ScreenSpec.of(context);
-    final buttonsRight = spec.toolbar == ToolbarPlacement.labeledRail;
     final indicator = context.select<SettingsCubit, SolutionIndicator>((final c) => c.state.solutionIndicator);
     final (date, customKey) = context.select<PuzzleBloc, (DateTime, String?)>(
       (final bloc) => (bloc.state.selectedDate, bloc.state.isCustomConfig ? cellsKey(bloc.state.blockedCells) : null),
@@ -69,14 +67,13 @@ class PuzzleHeader extends StatelessWidget {
       maintainState: true,
       child: _RaceButton(key: raceButtonKey, onPressed: onRacePressed),
     );
-    const buttonGap = 12.0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (buttonsRight) const SizedBox(width: GlassCircleButton.defaultSize * 2 + buttonGap) else race,
+          race,
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -100,7 +97,6 @@ class PuzzleHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (buttonsRight) ...[race, const SizedBox(width: buttonGap)],
           _SettingsButton(onPressed: onSettingsPressed),
         ],
       ),

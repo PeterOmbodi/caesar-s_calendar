@@ -240,7 +240,11 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
   Widget build(final BuildContext context) {
     final room = widget.room;
     final chrome = ChromeTheme.of(context);
-    final hasStandingsColumn = ScreenSpec.of(context).toolbar == ToolbarPlacement.bottomBar;
+    final spec = ScreenSpec.of(context);
+    final isBottomBar = spec.toolbar == ToolbarPlacement.bottomBar;
+    // A phone has no room beside the board.
+    final hasStandingsColumn = isBottomBar && spec.window == WindowClass.compact;
+    final hasStandingsCard = isBottomBar && !hasStandingsColumn;
     final isLocked = !_isStarted || _isMyRaceDone || _isOver;
     final graceEndsAt = _isOver || RaceRules.graceEndsAtMs(room) == null ? null : RaceRules.endsAtMs(room);
     final firstFinisher = _isMyRaceDone || graceEndsAt == null ? null : RaceRules.firstFinisher(room);
@@ -294,6 +298,7 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                             ),
                           ),
                         Positioned.fill(
+                          top: plan.railTopInset,
                           child: MediaQuery.withClampedTextScaling(
                             maxScaleFactor: _maxChromeTextScale,
                             child: PuzzleToolbar(
@@ -306,11 +311,12 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                                 isHost: room.hostUid == widget.myUid,
                                 onNewRace: () => unawaited(_cubit.rematch()),
                               ),
-                              accessory: hasStandingsColumn ? null : standings,
+                              accessory: isBottomBar ? null : standings,
                             ),
                           ),
                         ),
                         if (hasStandingsColumn) _StandingsSlot(plan: plan, child: standings),
+                        if (hasStandingsCard) _StandingsCardSlot(plan: plan, child: standings),
                         if (_showsResult)
                           _ResultSlot(
                             plan: plan,
@@ -374,7 +380,7 @@ class _HeaderSlot extends StatelessWidget {
       final beside = plan.isHeaderBesideBoard;
       final reserved = plan.reserved;
       return Positioned(
-        left: beside ? trayLeft - 16 : reserved.left,
+        left: beside ? trayLeft - 16 : 0,
         top: 0,
         right: beside ? reserved.right : 0,
         child: MeasureSize(onChange: (final size) => onHeight(size.height), child: child),
@@ -401,6 +407,31 @@ class _StandingsSlot extends StatelessWidget {
         width: chrome.barHeight,
         // Nothing to stand beside until the board is laid out.
         child: top > 0 ? child : const SizedBox.shrink(),
+      );
+    },
+  );
+}
+
+class _StandingsCardSlot extends StatelessWidget {
+  const _StandingsCardSlot({required this.plan, required this.child});
+
+  final GameLayoutPlan plan;
+  final Widget child;
+
+  @override
+  Widget build(final BuildContext context) => BlocSelector<PuzzleBloc, PuzzleState, Rect>(
+    selector: (final state) => state.gridConfig.getBounds,
+    builder: (final context, final grid) {
+      final width = min(
+        GlassChrome.sideRailWidth,
+        grid.left - GlassChrome.sideRailMargin - GlassChrome.edgeMargin,
+      );
+      return Positioned(
+        left: GlassChrome.sideRailMargin,
+        top: plan.contentInsets.top + GlassChrome.sideRailMargin,
+        width: max(0, width),
+        bottom: plan.reserved.bottom + GlassChrome.edgeMargin,
+        child: grid.isEmpty || width <= 0 ? const SizedBox.shrink() : Align(alignment: Alignment.topLeft, child: child),
       );
     },
   );
@@ -459,8 +490,8 @@ class _ResultSlot extends StatelessWidget {
     return Positioned.fill(
       child: Stack(
         children: [
-          // A phone in landscape: in place of the tray, so that the header and the board stay in sight.
-          if (plan.isHeaderBesideBoard)
+          // In place of the tray, so that the header and the board stay in sight.
+          if (plan.isLandscape)
             BlocSelector<PuzzleBloc, PuzzleState, Rect>(
               selector: (final state) => state.trayArea,
               builder: (final context, final tray) => tray.isEmpty
@@ -469,7 +500,10 @@ class _ResultSlot extends StatelessWidget {
                       rect: tray,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Align(alignment: Alignment.bottomCenter, child: sheet),
+                        child: Align(
+                          alignment: plan.isHeaderBesideBoard ? Alignment.bottomCenter : Alignment.topCenter,
+                          child: sheet,
+                        ),
                       ),
                     ),
             )

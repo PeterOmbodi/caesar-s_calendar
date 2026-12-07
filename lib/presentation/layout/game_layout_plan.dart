@@ -12,6 +12,7 @@ class GameLayoutPlan {
     required this.trayTopInset,
     required this.trayStartInset,
     required this.reserved,
+    required this.railTopInset,
   });
 
   factory GameLayoutPlan.of(
@@ -42,6 +43,7 @@ class GameLayoutPlan {
       trayTopInset: isHeaderBesideBoard ? headerHeight : 0,
       trayStartInset: isLandscape ? 0 : sidePanelWidth,
       reserved: reserved,
+      railTopInset: spec.toolbar == ToolbarPlacement.labeledRail ? headerHeight : 0,
     );
   }
 
@@ -56,6 +58,8 @@ class GameLayoutPlan {
 
   final EdgeInsets reserved;
 
+  final double railTopInset;
+
   @override
   bool operator ==(final Object other) =>
       identical(this, other) ||
@@ -65,7 +69,8 @@ class GameLayoutPlan {
           other.contentInsets == contentInsets &&
           other.trayTopInset == trayTopInset &&
           other.trayStartInset == trayStartInset &&
-          other.reserved == reserved;
+          other.reserved == reserved &&
+          other.railTopInset == railTopInset;
 
   @override
   int get hashCode => Object.hash(
@@ -75,5 +80,6 @@ class GameLayoutPlan {
     trayTopInset,
     trayStartInset,
     reserved,
+    railTopInset,
   );
 }
