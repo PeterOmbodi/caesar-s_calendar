@@ -62,7 +62,13 @@ class PuzzleHeader extends StatelessWidget {
     final layoutName = context.select<BoardLayoutsCubit, String?>(
       (final cubit) => customKey == null ? null : cubit.state.entryWithKey(customKey)?.layout.name,
     );
-    final race = _RaceButton(key: raceButtonKey, onPressed: onRacePressed);
+    final race = Visibility(
+      visible: !isEditing,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: _RaceButton(key: raceButtonKey, onPressed: onRacePressed),
+    );
     const buttonGap = 12.0;
 
     return Padding(
