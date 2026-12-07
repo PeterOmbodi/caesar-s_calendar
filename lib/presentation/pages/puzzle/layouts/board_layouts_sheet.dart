@@ -13,6 +13,7 @@ import 'package:caesar_puzzle/presentation/widgets/confirm_dialog.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_button.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_menu_button.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_text_field.dart';
+import 'package:caesar_puzzle/presentation/widgets/glass_circle_button.dart';
 import 'package:caesar_puzzle/presentation/widgets/glass_surface.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -168,6 +169,15 @@ class _BoardLayoutsPanelState extends State<_BoardLayoutsPanel> {
                         icon: Icons.add,
                         cupertinoIcon: CupertinoIcons.add,
                       ),
+                      if (!widget.isSheet) ...[
+                        const SizedBox(width: 8),
+                        GlassCircleButton(
+                          tooltip: S.current.toolbarClose,
+                          size: 36,
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Icon(Icons.close, size: 20, color: colors.icon),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -193,7 +203,7 @@ class _BoardLayoutsPanelState extends State<_BoardLayoutsPanel> {
                           count: layouts.solutionsFor(entry, today),
                         ),
                         isCurrent: isCurrent,
-                        onTap: isCurrent ? null : () => _switchTo(entry),
+                        onTap: isCurrent ? () => Navigator.of(context).pop() : () => _switchTo(entry),
                         onRename: entry.layout.isStandard || entry == unsaved ? null : () => _rename(entry.layout),
                         onDelete: entry.layout.isStandard || entry == unsaved ? null : () => _delete(entry.layout),
                       );
