@@ -38,7 +38,7 @@ class RaceStandings extends StatelessWidget {
   final SolverLevel? solverLevel;
 
   /// From here on a row has room for a name, short until [_fullNamesFrom].
-  static const double _wideFrom = 120;
+  static const double wideFrom = 120;
   static const double _fullNamesFrom = 180;
 
   @override
@@ -55,7 +55,7 @@ class RaceStandings extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (final context, final constraints) {
-          final isWide = constraints.maxWidth >= _wideFrom;
+          final isWide = constraints.maxWidth >= wideFrom;
           final isShort = constraints.maxWidth < _fullNamesFrom;
           final shortNames = NicknameGenerator.shortNames([for (final p in standings) p.nickname]);
           return ListView.separated(
