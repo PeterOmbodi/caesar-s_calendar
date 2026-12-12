@@ -18,7 +18,9 @@ class GlassMenuPanel extends StatelessWidget {
       type: MaterialType.transparency,
       child: Padding(
         padding: const EdgeInsets.all(6),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: children),
+        ),
       ),
     ),
   );
