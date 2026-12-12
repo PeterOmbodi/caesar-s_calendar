@@ -535,48 +535,24 @@ class _SignInGate extends StatelessWidget {
   );
 }
 
-/// A menu at [button], the button that asks for the level.
 Future<SolverLevel?> _pickSolverLevel(final BuildContext button) {
   final box = button.findRenderObject()! as RenderBox;
   final anchor = box.localToGlobal(Offset.zero) & box.size;
+  final width = anchor.width.clamp(0.0, _solverLevelMenuMaxWidth);
   return ScreenSpec.of(button).family == ChromeFamily.glass
-      ? _showSolverLevelGlassMenu(button, anchor)
-      : _showSolverLevelPopupMenu(button, anchor);
+      ? showGlassMenu<SolverLevel>(
+          context: button,
+          anchor: anchor,
+          width: width,
+          alignStart: true,
+          builder: (final pick) => _SolverLevelGlassMenu(onPick: pick),
+        )
+      : _showSolverLevelPopupMenu(button, anchor, width);
 }
 
 const double _solverLevelMenuMaxWidth = 320;
 
-Future<SolverLevel?> _showSolverLevelGlassMenu(final BuildContext context, final Rect anchor) {
-  const gap = 6.0;
-  // Title and three rows; enough to tell whether the menu fits below the button.
-  const menuHeight = 220.0;
-  final media = MediaQuery.of(context);
-  final screen = media.size;
-  final below = screen.height - media.padding.bottom - anchor.bottom - gap;
-  final opensUp = below < menuHeight && anchor.top > below;
-  return showGeneralDialog<SolverLevel>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 150),
-    pageBuilder: (final dialogContext, _, _) => Stack(
-      children: [
-        Positioned(
-          left: anchor.left,
-          top: opensUp ? null : anchor.bottom + gap,
-          bottom: opensUp ? screen.height - anchor.top + gap : null,
-          width: anchor.width.clamp(0.0, _solverLevelMenuMaxWidth),
-          child: _SolverLevelGlassMenu(onPick: (final level) => Navigator.of(dialogContext).pop(level)),
-        ),
-      ],
-    ),
-    transitionBuilder: (final context, final animation, _, final child) =>
-        FadeTransition(opacity: animation, child: child),
-  );
-}
-
-Future<SolverLevel?> _showSolverLevelPopupMenu(final BuildContext context, final Rect anchor) {
+Future<SolverLevel?> _showSolverLevelPopupMenu(final BuildContext context, final Rect anchor, final double width) {
   final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
   return showMenu<SolverLevel>(
     context: context,
@@ -584,7 +560,7 @@ Future<SolverLevel?> _showSolverLevelPopupMenu(final BuildContext context, final
       Rect.fromLTWH(anchor.left, anchor.bottom, anchor.width, 0),
       Offset.zero & overlay.size,
     ),
-    constraints: BoxConstraints.tightFor(width: anchor.width.clamp(0.0, _solverLevelMenuMaxWidth)),
+    constraints: BoxConstraints.tightFor(width: width),
     items: [
       PopupMenuItem<SolverLevel>(
         enabled: false,
@@ -597,7 +573,7 @@ Future<SolverLevel?> _showSolverLevelPopupMenu(final BuildContext context, final
             spacing: 12,
             children: [
               RomanHeadAvatar(rank: level.rank, radius: 16),
-              Text(level.label),
+              Expanded(child: Text(level.label)),
             ],
           ),
         ),

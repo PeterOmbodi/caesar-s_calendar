@@ -51,34 +51,17 @@ class _GlassMenuButton extends StatelessWidget {
   const _GlassMenuButton({required this.items});
 
   static const double _menuWidth = 220;
-  static const double _gap = 6;
 
   final List<AppMenuItem> items;
 
   Future<void> _open(final BuildContext context) async {
     final box = context.findRenderObject()! as RenderBox;
     final anchor = box.localToGlobal(Offset.zero) & box.size;
-    final screen = MediaQuery.sizeOf(context);
-    final opensUp = anchor.center.dy > screen.height / 2;
-    final picked = await showGeneralDialog<AppMenuItem>(
+    final picked = await showGlassMenu<AppMenuItem>(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (final dialogContext, _, _) => Stack(
-        children: [
-          Positioned(
-            right: screen.width - anchor.right,
-            top: opensUp ? null : anchor.bottom + _gap,
-            bottom: opensUp ? screen.height - anchor.top + _gap : null,
-            width: _menuWidth,
-            child: _GlassMenu(items: items, onPick: (final item) => Navigator.of(dialogContext).pop(item)),
-          ),
-        ],
-      ),
-      transitionBuilder: (final context, final animation, _, final child) =>
-          FadeTransition(opacity: animation, child: child),
+      anchor: anchor,
+      width: _menuWidth,
+      builder: (final pick) => _GlassMenu(items: items, onPick: pick),
     );
     picked?.onSelected();
   }

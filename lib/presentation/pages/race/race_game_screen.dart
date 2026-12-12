@@ -14,7 +14,6 @@ import 'package:caesar_puzzle/core/models/place_zone.dart';
 import 'package:caesar_puzzle/generated/l10n.dart';
 import 'package:caesar_puzzle/injection.dart';
 import 'package:caesar_puzzle/presentation/layout/game_layout_plan.dart';
-import 'package:caesar_puzzle/presentation/layout/screen_spec.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/actions/game_action.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/bloc/puzzle_bloc.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/chrome/glass_chrome.dart';
@@ -65,9 +64,6 @@ class RaceGameScreen extends StatefulWidget {
 class _RaceGameScreenState extends State<RaceGameScreen> {
   // Header and toolbar have fixed slots; larger text would not fit them.
   static const double _maxChromeTextScale = 1.3;
-
-  // In narrower windows the board would shrink too much to make room for the standings card.
-  static const double _minStandingsCardWindowWidth = 700;
 
   late final RaceRoomCubit _cubit = context.read<RaceRoomCubit>();
   final PuzzleBloc _bloc = PuzzleBloc(
@@ -243,12 +239,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
   Widget build(final BuildContext context) {
     final room = widget.room;
     final chrome = ChromeTheme.of(context);
-    final spec = ScreenSpec.of(context);
-    final isBottomBar = spec.toolbar == ToolbarPlacement.bottomBar;
-    final hasStandingsColumn =
-        isBottomBar &&
-        (spec.window == WindowClass.compact || spec.isLandscape || spec.size.width < _minStandingsCardWindowWidth);
-    final hasStandingsCard = isBottomBar && !hasStandingsColumn;
     final isLocked = !_isStarted || _isMyRaceDone || _isOver;
     final graceEndsAt = _isOver || RaceRules.graceEndsAtMs(room) == null ? null : RaceRules.endsAtMs(room);
     final firstFinisher = _isMyRaceDone || graceEndsAt == null ? null : RaceRules.firstFinisher(room);
@@ -282,10 +272,8 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                       constraints.biggest,
                       headerHeight: _headerHeight,
                       wideRail: true,
-                      sidePanelWidth: hasStandingsColumn ? chrome.barHeight + GlassChrome.edgeMargin : 0,
-                      boardMinLeft: hasStandingsCard
-                          ? GlassChrome.sideRailMargin + GlassChrome.sideRailWidth + GlassChrome.edgeMargin
-                          : 0,
+                      hasStandings: true,
+                      standingsColumnWidth: chrome.barHeight + GlassChrome.edgeMargin,
                     );
                     return Stack(
                       children: [
@@ -318,12 +306,12 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                                 isHost: room.hostUid == widget.myUid,
                                 onNewRace: () => unawaited(_cubit.rematch()),
                               ),
-                              accessory: isBottomBar ? null : standings,
+                              accessory: plan.standings == StandingsPlacement.rail ? standings : null,
                             ),
                           ),
                         ),
-                        if (hasStandingsColumn) _StandingsSlot(plan: plan, child: standings),
-                        if (hasStandingsCard) _StandingsCardSlot(plan: plan, child: standings),
+                        if (plan.standings == StandingsPlacement.column) _StandingsSlot(plan: plan, child: standings),
+                        if (plan.standings == StandingsPlacement.card) _StandingsCardSlot(plan: plan, child: standings),
                         if (_showsResult)
                           _ResultSlot(
                             plan: plan,
@@ -426,21 +414,16 @@ class _StandingsCardSlot extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(final BuildContext context) => BlocSelector<PuzzleBloc, PuzzleState, Rect>(
-    selector: (final state) => state.gridConfig.getBounds,
-    builder: (final context, final grid) {
-      final width = min(
-        GlassChrome.sideRailWidth,
-        grid.left - GlassChrome.sideRailMargin - GlassChrome.edgeMargin,
-      );
-      return Positioned(
-        left: GlassChrome.sideRailMargin,
-        top: plan.contentInsets.top + GlassChrome.sideRailMargin,
-        width: max(0, width),
-        bottom: plan.reserved.bottom + GlassChrome.edgeMargin,
-        child: grid.isEmpty || width <= 0 ? const SizedBox.shrink() : Align(alignment: Alignment.topLeft, child: child),
-      );
-    },
+  Widget build(final BuildContext context) => BlocSelector<PuzzleBloc, PuzzleState, bool>(
+    selector: (final state) => state.gridConfig.getBounds.isEmpty,
+    builder: (final context, final isBoardEmpty) => Positioned(
+      left: GlassChrome.sideRailMargin,
+      top: plan.contentInsets.top + GlassChrome.sideRailMargin,
+      width: GlassChrome.sideRailWidth,
+      bottom: plan.reserved.bottom + GlassChrome.edgeMargin,
+      // The plan keeps the board clear of the card.
+      child: isBoardEmpty ? const SizedBox.shrink() : Align(alignment: Alignment.topLeft, child: child),
+    ),
   );
 }
 

@@ -83,3 +83,90 @@ class GlassMenuRow extends StatelessWidget {
     );
   }
 }
+
+/// [anchor] is in global coordinates. The menu opens below it when it fits, otherwise above;
+/// [beside] puts it to the left instead, for a rail on the right.
+Future<T?> showGlassMenu<T>({
+  required final BuildContext context,
+  required final Rect anchor,
+  required final double width,
+  required final Widget Function(ValueChanged<T> pick) builder,
+  final bool alignStart = false,
+  final bool beside = false,
+  final double gap = 6,
+}) => showGeneralDialog<T>(
+  context: context,
+  barrierDismissible: true,
+  barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+  barrierColor: Colors.transparent,
+  transitionDuration: const Duration(milliseconds: 150),
+  pageBuilder: (final dialogContext, _, _) => CustomSingleChildLayout(
+    delegate: _GlassMenuLayout(
+      anchor: anchor,
+      width: width,
+      alignStart: alignStart,
+      beside: beside,
+      gap: gap,
+      padding: MediaQuery.paddingOf(dialogContext),
+    ),
+    child: builder((final value) => Navigator.of(dialogContext).pop(value)),
+  ),
+  transitionBuilder: (final context, final animation, _, final child) =>
+      FadeTransition(opacity: animation, child: child),
+);
+
+class _GlassMenuLayout extends SingleChildLayoutDelegate {
+  _GlassMenuLayout({
+    required this.anchor,
+    required this.width,
+    required this.alignStart,
+    required this.beside,
+    required this.gap,
+    required this.padding,
+  });
+
+  static const double _margin = 8;
+
+  final Rect anchor;
+  final double width;
+  final bool alignStart;
+  final bool beside;
+  final double gap;
+  final EdgeInsets padding;
+
+  @override
+  BoxConstraints getConstraintsForChild(final BoxConstraints constraints) => BoxConstraints(
+    minWidth: width,
+    maxWidth: width,
+    maxHeight: (constraints.maxHeight - padding.vertical - _margin * 2).clamp(0.0, double.infinity),
+  );
+
+  @override
+  Offset getPositionForChild(final Size size, final Size childSize) {
+    final top = padding.top + _margin;
+    final bottom = size.height - padding.bottom - _margin;
+    final double x;
+    final double y;
+    if (beside) {
+      x = anchor.left - gap - childSize.width;
+      y = anchor.bottom - childSize.height;
+    } else {
+      x = alignStart ? anchor.left : anchor.right - childSize.width;
+      final below = anchor.bottom + gap;
+      y = below + childSize.height <= bottom ? below : anchor.top - gap - childSize.height;
+    }
+    return Offset(
+      x.clamp(_margin, (size.width - _margin - childSize.width).clamp(_margin, double.infinity)),
+      y.clamp(top, (bottom - childSize.height).clamp(top, double.infinity)),
+    );
+  }
+
+  @override
+  bool shouldRelayout(final _GlassMenuLayout oldDelegate) =>
+      anchor != oldDelegate.anchor ||
+      width != oldDelegate.width ||
+      alignStart != oldDelegate.alignStart ||
+      beside != oldDelegate.beside ||
+      gap != oldDelegate.gap ||
+      padding != oldDelegate.padding;
+}

@@ -355,26 +355,14 @@ class _MoreSlotState extends State<_MoreSlot> {
 
   Future<void> _open() async {
     final anchor = _globalRect(context);
-    final screen = MediaQuery.sizeOf(context);
     setState(() => _isOpen = true);
-    final picked = await showGeneralDialog<GameAction>(
+    final picked = await showGlassMenu<GameAction>(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (final dialogContext, _, _) => Stack(
-        children: [
-          Positioned(
-            right: widget.isRail ? screen.width - anchor.left + _menuGap : screen.width - anchor.right,
-            bottom: widget.isRail ? screen.height - anchor.bottom : screen.height - anchor.top + _menuGap,
-            width: _menuWidth,
-            child: _MoreMenu(items: widget.items, onPick: (final a) => Navigator.of(dialogContext).pop(a)),
-          ),
-        ],
-      ),
-      transitionBuilder: (final context, final animation, _, final child) =>
-          FadeTransition(opacity: animation, child: child),
+      anchor: anchor,
+      width: _menuWidth,
+      gap: _menuGap,
+      beside: widget.isRail,
+      builder: (final pick) => _MoreMenu(items: widget.items, onPick: pick),
     );
     if (!mounted) {
       return;
