@@ -37,6 +37,7 @@ class PuzzleView extends StatelessWidget {
             contentInsets: plan.contentInsets,
             trayTopInset: plan.trayTopInset,
             trayStartInset: plan.trayStartInset,
+            boardStartInset: plan.boardStartInset,
             isLandscape: plan.isLandscape,
           ),
         );

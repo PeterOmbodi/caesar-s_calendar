@@ -49,18 +49,20 @@ class LayoutService {
     final bool fillAvailableTray = false,
     final double trayTopInset = 0,
     final double trayStartInset = 0,
+    final double boardStartInset = 0,
     final bool? isLandscape,
     final Iterable<PuzzlePieceUI> configurationPieces = const [],
   }) {
     final isPortrait = _isPortrait(contentRect.size, isLandscape);
-    final gCellSize = _calcCellSize(contentRect.size, maxCell, trayScale, isPortrait);
-    final (:gridConfig, :boardConfig) = _buildConfigs(
+    final gCellSize = _calcCellSize(contentRect.size, maxCell, trayScale, isPortrait, boardStartInset);
+    final (:gridConfig, :boardConfig, :trayStart) = _buildConfigs(
       contentRect,
       gCellSize,
       trayScale,
       fillAvailableTray,
       trayTopInset,
       trayStartInset,
+      boardStartInset,
       isPortrait,
     );
     final centerPoint = Offset(gCellSize * gridCenterOffset, gCellSize * gridCenterOffset);
@@ -96,7 +98,7 @@ class LayoutService {
     return LayoutConfig(
       gridConfig: gridConfig,
       boardConfig: boardConfig,
-      trayArea: _trayArea(contentRect, gridConfig, trayTopInset, trayStartInset, isPortrait),
+      trayArea: _trayArea(contentRect, gridConfig, trayTopInset, trayStart, isPortrait),
       pieces: [
         for (final p in [...gridPieces, ...boardPieces]) p.copyWith(trayScale: trayCell / gCellSize),
       ],
@@ -113,17 +115,19 @@ class LayoutService {
     final bool fillAvailableTray = false,
     final double trayTopInset = 0,
     final double trayStartInset = 0,
+    final double boardStartInset = 0,
     final bool? isLandscape,
   }) {
     final isPortrait = _isPortrait(contentRect.size, isLandscape);
-    final gCellSize = _calcCellSize(contentRect.size, maxCell, trayScale, isPortrait);
-    final (:gridConfig, :boardConfig) = _buildConfigs(
+    final gCellSize = _calcCellSize(contentRect.size, maxCell, trayScale, isPortrait, boardStartInset);
+    final (:gridConfig, :boardConfig, :trayStart) = _buildConfigs(
       contentRect,
       gCellSize,
       trayScale,
       fillAvailableTray,
       trayTopInset,
       trayStartInset,
+      boardStartInset,
       isPortrait,
     );
     final centerPoint = Offset(gCellSize * gridCenterOffset, gCellSize * gridCenterOffset);
@@ -153,7 +157,7 @@ class LayoutService {
     return LayoutConfig(
       gridConfig: gridConfig,
       boardConfig: boardConfig,
-      trayArea: _trayArea(contentRect, gridConfig, trayTopInset, trayStartInset, isPortrait),
+      trayArea: _trayArea(contentRect, gridConfig, trayTopInset, trayStart, isPortrait),
       pieces: rebuilt.toList(),
     );
   }
@@ -161,7 +165,13 @@ class LayoutService {
   static bool _isPortrait(final Size content, final bool? isLandscape) =>
       isLandscape == null ? content.height > content.width : !isLandscape;
 
-  double _calcCellSize(final Size viewSize, final double maxCell, final double tray, final bool isPortrait) {
+  double _calcCellSize(
+    final Size viewSize,
+    final double maxCell,
+    final double tray,
+    final bool isPortrait,
+    final double boardStartInset,
+  ) {
     final horizontalInsets = horizontalContentPadding * 2;
     final availableWidth = viewSize.width - defaultPadding - horizontalInsets;
     final mainAxisCellSize = isPortrait
@@ -173,7 +183,7 @@ class LayoutService {
                 (gridColumns * trayRows + trayColumns * gridRows),
           );
     final crossAxisCellSize = isPortrait
-        ? (viewSize.width - horizontalInsets) / gridColumns
+        ? (viewSize.width - horizontalInsets - boardStartInset) / gridColumns
         : viewSize.height / gridRows;
     final floored = math.min(math.min(mainAxisCellSize, crossAxisCellSize), maxCell).floor();
     return floored.isEven ? floored.toDouble() : floored - 1.0;
@@ -204,22 +214,25 @@ class LayoutService {
           );
   }
 
-  ({PuzzleGridEntity gridConfig, PuzzleBoardEntity boardConfig}) _buildConfigs(
+  ({PuzzleGridEntity gridConfig, PuzzleBoardEntity boardConfig, double trayStart}) _buildConfigs(
     final Rect contentRect,
     final double gridCellSize,
     final double trayScale,
     final bool fillAvailableTray,
     final double trayTopInset,
     final double trayStartInset,
+    final double boardStartInset,
     final bool isPortrait,
   ) {
     final viewSize = contentRect.size;
     final gridSize = Size(gridColumns * gridCellSize, gridRows * gridCellSize);
+    final boardShift = isPortrait
+        ? math.max(0.0, boardStartInset - (viewSize.width - horizontalContentPadding * 2 - gridSize.width) / 2)
+        : 0.0;
+    // The tray stays centred under the shifted board.
+    final trayStart = trayStartInset + boardShift * 2;
     final availableTrayWidth =
-        viewSize.width -
-        horizontalContentPadding * 2 -
-        (isPortrait ? 0 : gridSize.width + defaultPadding) -
-        trayStartInset;
+        viewSize.width - horizontalContentPadding * 2 - (isPortrait ? 0 : gridSize.width + defaultPadding) - trayStart;
     final availableTrayHeight = viewSize.height - (isPortrait ? gridSize.height + defaultPadding : 0);
     final gridTop = contentRect.top + (viewSize.height - gridSize.height) / 2;
     // In landscape the tray sits under the header and above the status line, at most at board scale.
@@ -232,7 +245,7 @@ class LayoutService {
     final trayCellSize = !isPortrait
         ? math.min(
             gridCellSize,
-            trayTopInset > 0 || trayStartInset > 0
+            trayTopInset > 0 || trayStart > 0
                 ? math.min(landscapeTrayHeight / trayRows, availableTrayWidth / trayColumns)
                 : landscapeTrayHeight / trayRows,
           )
@@ -251,14 +264,14 @@ class LayoutService {
           horizontalContentPadding +
           (viewSize.width - horizontalContentPadding * 2 - contentWidth) / 2;
       final top = contentRect.top + (viewSize.height - contentHeight) / 2;
-      grid = Offset(left + (contentWidth - gridSize.width) / 2, top);
+      grid = Offset(left + boardShift + (contentWidth - gridSize.width) / 2, top);
       tray = Offset(
-        contentRect.left + horizontalContentPadding + trayStartInset,
+        contentRect.left + horizontalContentPadding + trayStart,
         top + gridSize.height + defaultPadding,
       );
     } else {
       grid = Offset(contentRect.left + horizontalContentPadding, gridTop);
-      tray = Offset(grid.dx + gridSize.width + defaultPadding + trayStartInset, landscapeTrayTop);
+      tray = Offset(grid.dx + gridSize.width + defaultPadding + trayStart, landscapeTrayTop);
     }
 
     return (
@@ -276,6 +289,7 @@ class LayoutService {
         availableWidth: availableTrayWidth,
         availableHeight: isPortrait ? contentRect.bottom - tray.dy : landscapeTrayHeight,
       ),
+      trayStart: trayStart,
     );
   }
 }

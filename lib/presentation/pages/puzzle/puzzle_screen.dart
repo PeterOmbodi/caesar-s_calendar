@@ -218,7 +218,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                                 ? Duration.zero
                                 : const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
-                            left: gameplayInsets.left + (beside ? trayLeft - 16 : reserved.left),
+                            left: gameplayInsets.left + (beside ? trayLeft - 16 : 0),
                             top: 0,
                             right: gameplayInsets.right + (beside ? reserved.right : 0),
                             child: MeasureSize(
@@ -264,7 +264,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                         duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOutCubic,
                         left: gameplayInsets.left,
-                        top: 0,
+                        top: plan.railTopInset,
                         right: gameplayInsets.right,
                         bottom: 0,
                         child: MediaQuery.withClampedTextScaling(

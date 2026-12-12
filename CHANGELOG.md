@@ -1,3 +1,8 @@
+## 1.14.10+58
+- tablets: controls stay in the same place across modes and orientations
+- tablets in landscape: race result in place of the tray
+- board layouts: close button; tapping the current layout closes the dialog
+
 ## 1.14.9+57
 - the race button is hidden while you edit the board layout
 
