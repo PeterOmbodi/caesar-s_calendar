@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:caesar_puzzle/presentation/layout/screen_spec.dart';
 import 'package:caesar_puzzle/presentation/pages/puzzle/chrome/game_chrome.dart';
 import 'package:caesar_puzzle/presentation/services/layout_service.dart';
@@ -13,6 +15,7 @@ class GameLayoutPlan {
     required this.trayStartInset,
     required this.reserved,
     required this.railTopInset,
+    required this.boardStartInset,
   });
 
   factory GameLayoutPlan.of(
@@ -21,6 +24,7 @@ class GameLayoutPlan {
     final double headerHeight = 0,
     final bool wideRail = false,
     final double sidePanelWidth = 0,
+    final double boardMinLeft = 0,
   }) {
     final spec = ScreenSpec.of(context);
     final reserved = GameChrome.reservedInsets(context, wideRail: wideRail);
@@ -44,6 +48,9 @@ class GameLayoutPlan {
       trayStartInset: isLandscape ? 0 : sidePanelWidth,
       reserved: reserved,
       railTopInset: spec.toolbar == ToolbarPlacement.labeledRail ? headerHeight : 0,
+      boardStartInset: isLandscape
+          ? 0
+          : math.max(0, boardMinLeft - (headerInsets + reserved).left - LayoutService.horizontalContentPadding),
     );
   }
 
@@ -60,6 +67,8 @@ class GameLayoutPlan {
 
   final double railTopInset;
 
+  final double boardStartInset;
+
   @override
   bool operator ==(final Object other) =>
       identical(this, other) ||
@@ -70,7 +79,8 @@ class GameLayoutPlan {
           other.trayTopInset == trayTopInset &&
           other.trayStartInset == trayStartInset &&
           other.reserved == reserved &&
-          other.railTopInset == railTopInset;
+          other.railTopInset == railTopInset &&
+          other.boardStartInset == boardStartInset;
 
   @override
   int get hashCode => Object.hash(
@@ -81,5 +91,6 @@ class GameLayoutPlan {
     trayStartInset,
     reserved,
     railTopInset,
+    boardStartInset,
   );
 }

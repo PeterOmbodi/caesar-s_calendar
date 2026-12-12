@@ -15,6 +15,9 @@ sealed class PuzzleEvent with _$PuzzleEvent {
     /// Width the tray leaves free at its start for chrome beside it.
     @Default(0) final double trayStartInset,
 
+    /// In portrait, how far from its start the board may begin at least.
+    @Default(0) final double boardStartInset,
+
     final bool? isLandscape,
   }) = _SetViewSize;
 

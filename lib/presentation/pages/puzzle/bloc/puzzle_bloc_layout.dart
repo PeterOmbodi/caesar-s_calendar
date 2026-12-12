@@ -9,6 +9,7 @@ extension PuzzleBlocLayoutPart on PuzzleBloc {
         _lastContentInsets != event.contentInsets ||
         _lastTrayTopInset != event.trayTopInset ||
         _lastTrayStartInset != event.trayStartInset ||
+        _lastBoardStartInset != event.boardStartInset ||
         _lastIsLandscape != event.isLandscape;
     final content = event.contentInsets.deflateSize(event.viewSize);
     // A transient size with no room for the board would produce negative cells.
@@ -19,6 +20,7 @@ extension PuzzleBlocLayoutPart on PuzzleBloc {
       _lastContentInsets = event.contentInsets;
       _lastTrayTopInset = event.trayTopInset;
       _lastTrayStartInset = event.trayStartInset;
+      _lastBoardStartInset = event.boardStartInset;
       _lastIsLandscape = event.isLandscape;
       add(PuzzleEvent.configure());
     }
@@ -39,6 +41,7 @@ extension PuzzleBlocLayoutPart on PuzzleBloc {
             fillAvailableTray: fillAvailableTray,
             trayTopInset: _lastTrayTopInset,
             trayStartInset: _lastTrayStartInset,
+            boardStartInset: _lastBoardStartInset,
             isLandscape: _lastIsLandscape,
             configurationPieces: configurationPieces,
           )
@@ -52,6 +55,7 @@ extension PuzzleBlocLayoutPart on PuzzleBloc {
             fillAvailableTray: fillAvailableTray,
             trayTopInset: _lastTrayTopInset,
             trayStartInset: _lastTrayStartInset,
+            boardStartInset: _lastBoardStartInset,
             isLandscape: _lastIsLandscape,
           );
     final newState = state.copyWith(

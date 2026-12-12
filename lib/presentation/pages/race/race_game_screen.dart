@@ -66,6 +66,9 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
   // Header and toolbar have fixed slots; larger text would not fit them.
   static const double _maxChromeTextScale = 1.3;
 
+  // In narrower windows the board would shrink too much to make room for the standings card.
+  static const double _minStandingsCardWindowWidth = 700;
+
   late final RaceRoomCubit _cubit = context.read<RaceRoomCubit>();
   final PuzzleBloc _bloc = PuzzleBloc(
     settings: const RaceSettingsQuery(),
@@ -87,7 +90,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
   var _hasRacedHere = false;
   var _hadFirstFinish = false;
   double _headerHeight = 0;
-  var _standingsCardFits = true;
 
   int get _nowMs => _cubit.serverNow().millisecondsSinceEpoch;
 
@@ -106,7 +108,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
     }
     var previous = _bloc.state;
     _subscription = _bloc.stream.listen((final next) {
-      _updateStandingsCardFit(next.gridConfig.getBounds);
       _onPuzzle(previous, next);
       previous = next;
     });
@@ -197,16 +198,6 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
     }
   }
 
-  void _updateStandingsCardFit(final Rect grid) {
-    if (grid.isEmpty) {
-      return;
-    }
-    final fits = _StandingsCardSlot.widthBeside(grid) >= RaceStandings.wideFrom;
-    if (fits != _standingsCardFits) {
-      setState(() => _standingsCardFits = fits);
-    }
-  }
-
   static Future<void> _playWinHaptic() async {
     for (var i = 0; i < 2; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -254,9 +245,9 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
     final chrome = ChromeTheme.of(context);
     final spec = ScreenSpec.of(context);
     final isBottomBar = spec.toolbar == ToolbarPlacement.bottomBar;
-    // Only a tablet in portrait may have room beside the board; the column there moves the tray, not the board.
     final hasStandingsColumn =
-        isBottomBar && (spec.window == WindowClass.compact || spec.isLandscape || !_standingsCardFits);
+        isBottomBar &&
+        (spec.window == WindowClass.compact || spec.isLandscape || spec.size.width < _minStandingsCardWindowWidth);
     final hasStandingsCard = isBottomBar && !hasStandingsColumn;
     final isLocked = !_isStarted || _isMyRaceDone || _isOver;
     final graceEndsAt = _isOver || RaceRules.graceEndsAtMs(room) == null ? null : RaceRules.endsAtMs(room);
@@ -292,6 +283,9 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                       headerHeight: _headerHeight,
                       wideRail: true,
                       sidePanelWidth: hasStandingsColumn ? chrome.barHeight + GlassChrome.edgeMargin : 0,
+                      boardMinLeft: hasStandingsCard
+                          ? GlassChrome.sideRailMargin + GlassChrome.sideRailWidth + GlassChrome.edgeMargin
+                          : 0,
                     );
                     return Stack(
                       children: [
@@ -431,14 +425,14 @@ class _StandingsCardSlot extends StatelessWidget {
   final GameLayoutPlan plan;
   final Widget child;
 
-  static double widthBeside(final Rect grid) =>
-      min(GlassChrome.sideRailWidth, grid.left - GlassChrome.sideRailMargin - GlassChrome.edgeMargin);
-
   @override
   Widget build(final BuildContext context) => BlocSelector<PuzzleBloc, PuzzleState, Rect>(
     selector: (final state) => state.gridConfig.getBounds,
     builder: (final context, final grid) {
-      final width = widthBeside(grid);
+      final width = min(
+        GlassChrome.sideRailWidth,
+        grid.left - GlassChrome.sideRailMargin - GlassChrome.edgeMargin,
+      );
       return Positioned(
         left: GlassChrome.sideRailMargin,
         top: plan.contentInsets.top + GlassChrome.sideRailMargin,
