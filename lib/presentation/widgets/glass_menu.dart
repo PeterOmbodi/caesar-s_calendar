@@ -4,14 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 /// The look of the app's glass menus; callers position it themselves.
 class GlassMenuPanel extends StatelessWidget {
-  const GlassMenuPanel({super.key, required this.children});
+  const GlassMenuPanel({super.key, required this.children, this.allowLiquid = true});
 
   final List<Widget> children;
+  final bool allowLiquid;
 
   @override
   Widget build(final BuildContext context) => GlassSurface(
     borderRadius: const BorderRadius.all(Radius.circular(22)),
     color: GameColors.of(context).menu,
+    allowLiquid: allowLiquid,
     child: Material(
       type: MaterialType.transparency,
       child: Padding(
@@ -25,15 +27,19 @@ class GlassMenuPanel extends StatelessWidget {
 class GlassMenuRow extends StatelessWidget {
   const GlassMenuRow({
     super.key,
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
+    this.leading,
     this.enabled = true,
     this.destructive = false,
     this.trailing,
-  });
+  }) : assert(icon != null || leading != null);
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// In place of [icon].
+  final Widget? leading;
   final String label;
   final VoidCallback onTap;
   final bool enabled;
@@ -44,6 +50,7 @@ class GlassMenuRow extends StatelessWidget {
   Widget build(final BuildContext context) {
     final colors = GameColors.of(context);
     final trailing = this.trailing;
+    final leading = this.leading;
     final textColor = !enabled
         ? colors.iconDisabled
         : destructive
@@ -62,7 +69,7 @@ class GlassMenuRow extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            Icon(icon, size: 22, color: iconColor),
+            leading ?? Icon(icon, size: 22, color: iconColor),
             Expanded(
               child: Text(
                 label,

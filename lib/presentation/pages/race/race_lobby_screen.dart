@@ -17,9 +17,9 @@ import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_sectio
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_button.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_text_field.dart';
+import 'package:caesar_puzzle/presentation/widgets/glass_menu.dart';
 import 'package:caesar_puzzle/presentation/widgets/laurel_wreath.dart';
 import 'package:caesar_puzzle/presentation/widgets/roman_head_icon.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -215,8 +215,8 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
     });
   }
 
-  Future<void> _raceSolver() async {
-    final level = await _pickSolverLevel(context);
+  Future<void> _raceSolver(final BuildContext button) async {
+    final level = await _pickSolverLevel(button);
     if (level != null && mounted) {
       await _openRoom(null, solverLevel: level);
     }
@@ -275,12 +275,14 @@ class _RaceLobbyScreenState extends State<RaceLobbyScreen> {
                     else
                       const _SignInGate(),
                     const _OrDivider(),
-                    AppButton(
-                      variant: AppButtonVariant.outlined,
-                      size: AppButtonSize.large,
-                      expand: true,
-                      label: S.current.raceVsSolver,
-                      onPressed: () => unawaited(_raceSolver()),
+                    Builder(
+                      builder: (final button) => AppButton(
+                        variant: AppButtonVariant.outlined,
+                        size: AppButtonSize.large,
+                        expand: true,
+                        label: S.current.raceVsSolver,
+                        onPressed: () => unawaited(_raceSolver(button)),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     _ActionNote(hint: S.current.raceVsSolverHint, error: _errorFor(_LobbyAction.solver)),
@@ -533,60 +535,102 @@ class _SignInGate extends StatelessWidget {
   );
 }
 
-Future<SolverLevel?> _pickSolverLevel(final BuildContext context) => ScreenSpec.of(context).family == ChromeFamily.glass
-    ? showCupertinoModalPopup<SolverLevel>(context: context, builder: (_) => const _SolverLevelActionSheet())
-    : showModalBottomSheet<SolverLevel>(
-        context: context,
-        showDragHandle: true,
-        builder: (_) => const _SolverLevelBottomSheet(),
-      );
+/// A menu at [button], the button that asks for the level.
+Future<SolverLevel?> _pickSolverLevel(final BuildContext button) {
+  final box = button.findRenderObject()! as RenderBox;
+  final anchor = box.localToGlobal(Offset.zero) & box.size;
+  return ScreenSpec.of(button).family == ChromeFamily.glass
+      ? _showSolverLevelGlassMenu(button, anchor)
+      : _showSolverLevelPopupMenu(button, anchor);
+}
 
-class _SolverLevelActionSheet extends StatelessWidget {
-  const _SolverLevelActionSheet();
+const double _solverLevelMenuMaxWidth = 320;
 
-  @override
-  Widget build(final BuildContext context) => CupertinoActionSheet(
-    title: Text(S.current.raceSolverLevelTitle),
-    actions: [
-      for (final level in SolverLevel.values)
-        CupertinoActionSheetAction(
-          onPressed: () => Navigator.of(context).pop(level),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 24),
-            child: Row(
-              spacing: 16,
-              children: [
-                RomanHeadAvatar(rank: level.rank, radius: 22),
-                Text(level.label),
-              ],
-            ),
-          ),
+Future<SolverLevel?> _showSolverLevelGlassMenu(final BuildContext context, final Rect anchor) {
+  const gap = 6.0;
+  // Title and three rows; enough to tell whether the menu fits below the button.
+  const menuHeight = 220.0;
+  final media = MediaQuery.of(context);
+  final screen = media.size;
+  final below = screen.height - media.padding.bottom - anchor.bottom - gap;
+  final opensUp = below < menuHeight && anchor.top > below;
+  return showGeneralDialog<SolverLevel>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 150),
+    pageBuilder: (final dialogContext, _, _) => Stack(
+      children: [
+        Positioned(
+          left: anchor.left,
+          top: opensUp ? null : anchor.bottom + gap,
+          bottom: opensUp ? screen.height - anchor.top + gap : null,
+          width: anchor.width.clamp(0.0, _solverLevelMenuMaxWidth),
+          child: _SolverLevelGlassMenu(onPick: (final level) => Navigator.of(dialogContext).pop(level)),
         ),
-    ],
-    cancelButton: CupertinoActionSheetAction(
-      isDefaultAction: true,
-      onPressed: () => Navigator.of(context).pop(),
-      child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+      ],
     ),
+    transitionBuilder: (final context, final animation, _, final child) =>
+        FadeTransition(opacity: animation, child: child),
   );
 }
 
-class _SolverLevelBottomSheet extends StatelessWidget {
-  const _SolverLevelBottomSheet();
+Future<SolverLevel?> _showSolverLevelPopupMenu(final BuildContext context, final Rect anchor) {
+  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+  return showMenu<SolverLevel>(
+    context: context,
+    position: RelativeRect.fromRect(
+      Rect.fromLTWH(anchor.left, anchor.bottom, anchor.width, 0),
+      Offset.zero & overlay.size,
+    ),
+    constraints: BoxConstraints.tightFor(width: anchor.width.clamp(0.0, _solverLevelMenuMaxWidth)),
+    items: [
+      PopupMenuItem<SolverLevel>(
+        enabled: false,
+        child: Text(S.current.raceSolverLevelTitle, style: Theme.of(context).textTheme.titleSmall),
+      ),
+      for (final level in SolverLevel.values)
+        PopupMenuItem<SolverLevel>(
+          value: level,
+          child: Row(
+            spacing: 12,
+            children: [
+              RomanHeadAvatar(rank: level.rank, radius: 16),
+              Text(level.label),
+            ],
+          ),
+        ),
+    ],
+  );
+}
+
+class _SolverLevelGlassMenu extends StatelessWidget {
+  const _SolverLevelGlassMenu({required this.onPick});
+
+  final ValueChanged<SolverLevel> onPick;
 
   @override
-  Widget build(final BuildContext context) => SafeArea(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(title: Text(S.current.raceSolverLevelTitle, style: Theme.of(context).textTheme.titleMedium)),
-        for (final level in SolverLevel.values)
-          ListTile(
-            leading: RomanHeadAvatar(rank: level.rank, radius: 22),
-            title: Text(level.label),
-            onTap: () => Navigator.of(context).pop(level),
+  Widget build(final BuildContext context) => GlassMenuPanel(
+    // Over the bright buttons of the lobby, see-through glass would muddy the rows.
+    allowLiquid: false,
+    children: [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Text(
+            S.current.raceSolverLevelTitle,
+            style: TextStyle(fontSize: 13, height: 18 / 13, color: GameColors.of(context).textSecondary),
           ),
-      ],
-    ),
+        ),
+      ),
+      for (final level in SolverLevel.values)
+        GlassMenuRow(
+          leading: RomanHeadAvatar(rank: level.rank, radius: 16),
+          label: level.label,
+          onTap: () => onPick(level),
+        ),
+    ],
   );
 }
