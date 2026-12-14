@@ -29,24 +29,26 @@ service cloud.firestore {
         && isDayOrNull(data.get('streakLastDay' + level, null));
     }
 
-    // While the account's deletion record is fresh, its data can be read and deleted but not written again, also by
-    // other devices whose ID token is still valid and by their queued offline writes.
+    // While the account's deletion record is fresh, its documents cannot be created again, also by other devices whose
+    // ID token is still valid and by their queued offline writes. Updates need no check: the record is written before
+    // the cleanup, which deletes every document after it, so any write after that is a create. This keeps the extra
+    // read off the most frequent writes.
     function isBeingDeleted(uid) {
       let record = /databases/$(database)/documents/accountDeletions/$(uid);
       return exists(record) && get(record).data.expireAt > request.time;
     }
 
-    function canWrite(uid) {
+    function canCreate(uid) {
       return isOwner(uid) && !isBeingDeleted(uid);
     }
 
     // Private per-user data (sessions/configs/solvedSolutions/etc.)
     match /users/{uid} {
-      allow read, delete: if isOwner(uid);
-      allow create, update: if canWrite(uid);
+      allow read, update, delete: if isOwner(uid);
+      allow create: if canCreate(uid);
       match /{document=**} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if canWrite(uid);
+        allow read, update, delete: if isOwner(uid);
+        allow create: if canCreate(uid);
       }
     }
 
@@ -86,7 +88,8 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn();
-      allow create, update: if canWrite(uid) && isProfile(request.resource.data);
+      allow create: if canCreate(uid) && isProfile(request.resource.data);
+      allow update: if isOwner(uid) && isProfile(request.resource.data);
       allow delete: if isOwner(uid);
     }
 
@@ -135,8 +138,8 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn();
-      allow create: if canWrite(uid) && isBoardId() && isEntry(request.resource.data);
-      allow update: if canWrite(uid) && isBoardId() && (isEntry(request.resource.data) || isRename());
+      allow create: if canCreate(uid) && isBoardId() && isEntry(request.resource.data);
+      allow update: if isOwner(uid) && isBoardId() && (isEntry(request.resource.data) || isRename());
       allow delete: if isOwner(uid);
     }
 

@@ -1,6 +1,6 @@
 // Firestore security rules against the local emulator, with two clients of one UID.
 // Run from the repository root:
-//   npx firebase-tools emulators:exec --only firestore --project demo-caesar "node --test tool/firestore_rules_test/"
+//   npx firebase-tools emulators:exec --only firestore --project demo-caesar "node --test tool/firestore_rules_test/rules.test.mjs"
 // Uses only Node built-ins: the emulator REST API and unsigned ID tokens, which the emulator accepts.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -197,14 +197,34 @@ describe('a deletion in progress on device A', () => {
     await allowed(deviceA.set('accountDeletions/u1', deletionRecord()));
   });
 
-  test('device B with a still valid token cannot write anything back', async () => {
-    await denied(ensureUserDoc(deviceB, 'u1'));
+  test('device B with a still valid token cannot create anything', async () => {
     await denied(deviceB.set('users/u1/sessions/s2', session('s2'), { serverTimestamps: ['serverUpdatedAt'] }));
-    await denied(deviceB.set('users/u1/sessions/s1', session('s1'), { merge: true }));
     await denied(deviceB.set('users/u1/assists/a1', { assistedAt: 1 }));
+    await denied(otherUser.set('users/u1/sessions/s3', session('s3')));
+  });
+
+  test("device B's updates of documents not yet deleted are erased by the cleanup", async () => {
+    await allowed(deviceB.set('users/u1/sessions/s1', session('s1'), { merge: true }));
+    await allowed(deviceB.update(`leaderboards/${dayBoard}/entries/u1`, { nickname: 'Calm Owl' }));
+
+    await allowed(deviceA.delete('users/u1/sessions/s1'));
+    await allowed(deviceA.delete(`leaderboards/${dayBoard}/entries/u1`));
+
+    assert.equal((await admin.get('users/u1/sessions/s1')).status, 404);
+    assert.equal((await admin.get(`leaderboards/${dayBoard}/entries/u1`)).status, 404);
+  });
+
+  test('after the cleanup every write of device B is a create and is refused', async () => {
+    for (const path of ['users/u1/sessions/s1', 'users/u1/configs/c1', `leaderboards/${dayBoard}/entries/u1`,
+      'publicUsers/u1', 'users/u1']) {
+      await allowed(deviceA.delete(path));
+    }
+
+    await denied(ensureUserDoc(deviceB, 'u1'));
+    await denied(deviceB.set('users/u1/sessions/s1', session('s1'), { merge: true }));
+    await denied(deviceB.set('users/u1/configs/c1', { id: 'c1', configJson: '[]', updatedAt: 2 }));
     await denied(deviceB.set('publicUsers/u1', profile()));
     await denied(deviceB.set(`leaderboards/${dayBoard}/entries/u1`, entry('u1')));
-    await denied(deviceB.update(`leaderboards/${dayBoard}/entries/u1`, { nickname: 'Calm Owl' }));
   });
 
   test("device B's queued offline writes are refused when they reach the server", async () => {
@@ -240,9 +260,8 @@ describe('a deletion in progress on device A', () => {
       () => deviceB.set('publicUsers/u1', profile()),
       () => ensureUserDoc(deviceB, 'u1'),
     ];
-    await Promise.all(
-      cleanup.flatMap((path, index) => [allowed(deviceA.delete(path)), denied(rewrites[index]())]),
-    );
+    // Each rewrite lands as an update before its delete, or as a refused create after it.
+    await Promise.all(cleanup.flatMap((path, index) => [allowed(deviceA.delete(path)), rewrites[index]()]));
     for (const path of cleanup) {
       assert.equal((await admin.get(path)).status, 404, `${path} was written back`);
     }
