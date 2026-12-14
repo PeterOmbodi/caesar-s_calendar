@@ -856,6 +856,88 @@ void main() {
     });
   });
 
+  group('another tab signs in while a sign-in is still checking', () {
+    void otherTabSignsIn(final String uid) {
+      auth.user = _User(uid);
+      store.values[_bound] = uid;
+    }
+
+    Future<AuthCubit> launched() async {
+      final authCubit = cubit();
+      await pumpEventQueue();
+      return authCubit;
+    }
+
+    test('a late cloud-data answer for the previous account asks nothing and leaves sync running', () async {
+      sync
+        ..cloudData = true
+        ..onHasCloudData = () => otherTabSignsIn('u2');
+      final authCubit = await launched();
+
+      await authCubit.signInWithGoogle();
+
+      expect(authCubit.state.prompt, isNull);
+      expect(authCubit.state.isLoading, isFalse);
+      expect(runner.paused, isFalse);
+      expect(history.clearCount, 0);
+      expect(store.values[_bound], 'u2');
+      await authCubit.close();
+    });
+
+    test('a late cloud-data failure for the previous account does not sign the new one out', () async {
+      sync
+        ..hasCloudDataError = StateError('offline')
+        ..onHasCloudData = () => otherTabSignsIn('u2');
+      final authCubit = await launched();
+
+      await authCubit.signInWithGoogle();
+
+      expect(auth.signOutCount, 0);
+      expect(auth.user?.uid, 'u2');
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
+    test('a late failure preparing the history for the previous account does not sign the new one out', () async {
+      store.values[_bound] = 'u0';
+      history.clearError = StateError('locked');
+      history.onClear = () => otherTabSignsIn('u2');
+      final authCubit = await launched();
+
+      await authCubit.signInWithGoogle();
+
+      expect(auth.signOutCount, 0);
+      expect(auth.user?.uid, 'u2');
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
+    test('a late deletion-record failure for the previous account does not sign the new one out', () async {
+      store.values[_bound] = 'u0';
+      auth.deletionRecordError = StateError('offline');
+      auth.onDeletionRecordCheck = () => otherTabSignsIn('u2');
+      final authCubit = await launched();
+
+      await authCubit.signInWithGoogle();
+
+      expect(auth.signOutCount, 0);
+      expect(auth.user?.uid, 'u2');
+      expect(store.values[_retained], isNull);
+      await authCubit.close();
+    });
+
+    test('a failure for the account still signing in signs it out, as before', () async {
+      sync.hasCloudDataError = StateError('offline');
+      final authCubit = await launched();
+
+      await authCubit.signInWithGoogle();
+
+      expect(auth.signOutCount, 1);
+      expect(authCubit.state.failure, isNotNull);
+      await authCubit.close();
+    });
+  });
+
   group('session ended without proof of deletion', () {
     test('signs out, keeps history and binding, and offers to sign in again', () async {
       final authCubit = await signedIn();
@@ -928,8 +1010,15 @@ class _Auth implements AuthService {
     emitUser();
   }
 
+  Object? deletionRecordError;
+  void Function()? onDeletionRecordCheck;
+
   @override
-  Future<bool> hasAccountDeletionRecord(final String uid) async => deletionRecords.contains(uid);
+  Future<bool> hasAccountDeletionRecord(final String uid) async {
+    onDeletionRecordCheck?.call();
+    if (deletionRecordError case final error?) throw error;
+    return deletionRecords.contains(uid);
+  }
 
   /// The real recovery protocol over an in-memory marker.
   final marker = _MemoryMarker();
@@ -1008,8 +1097,8 @@ class _Sync implements SyncService {
 
   @override
   Future<bool> hasCloudData(final String uid) async {
-    if (hasCloudDataError case final error?) throw error;
     onHasCloudData?.call();
+    if (hasCloudDataError case final error?) throw error;
     return cloudData;
   }
 
@@ -1031,8 +1120,11 @@ class _History implements PuzzleHistoryRepository {
   @override
   Future<bool> hasAnyLocalSessions() async => hasSessions;
 
+  void Function()? onClear;
+
   @override
   Future<void> clearLocalData() async {
+    onClear?.call();
     if (clearError case final error?) throw error;
     clearCount++;
   }

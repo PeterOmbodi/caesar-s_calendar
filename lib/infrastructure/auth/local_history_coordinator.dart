@@ -46,15 +46,22 @@ class LocalHistoryCoordinator {
   }
 
   /// [mayHaveBeenDeleted] guards the history still bound to another account: without it, signing in to [uid] would
-  /// replace the history of a deleted account without asking.
+  /// replace the history of a deleted account without asking. A started deletion is enough: the player is then
+  /// asked, which is safe either way. Nothing changes once [uid] is no longer signed in.
   Future<bool> needsDecisionBeforeSignIn(
     final String uid, {
+    required final bool Function() stillSignedIn,
     required final Future<bool> Function(String boundUid) mayHaveBeenDeleted,
   }) async {
     final bound = await _profile.boundUid();
-    if (bound != null && bound != uid && await mayHaveBeenDeleted(bound)) await detachFrom(bound);
+    if (bound != null && bound != uid && await mayHaveBeenDeleted(bound)) {
+      if (!stillSignedIn()) return false;
+      await detachFrom(bound);
+    }
     if (await _profile.retainedFrom() == null) return false;
-    if (!await _history.hasAnyLocalSessions()) {
+    final hasSessions = await _history.hasAnyLocalSessions();
+    if (!stillSignedIn()) return false;
+    if (!hasSessions) {
       await _release();
       return false;
     }

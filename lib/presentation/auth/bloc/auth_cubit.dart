@@ -253,7 +253,18 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// True when the player must first decide about kept history; the request is emitted and sync stays paused.
   Future<bool> _askAboutRetainedHistory(final String uid) async {
-    final needed = await _history.needsDecisionBeforeSignIn(uid, mayHaveBeenDeleted: _mayHaveBeenDeleted);
+    final needed = await _forSignInOf(
+      uid,
+      () => _history.needsDecisionBeforeSignIn(
+        uid,
+        stillSignedIn: () => _isSignedIn(uid),
+        mayHaveBeenDeleted: _auth.hasAccountDeletionRecord,
+      ),
+    );
+    if (needed == null) {
+      emit(state.copyWith(isLoading: false));
+      return true;
+    }
     if (needed) {
       _retainedHistoryFor = uid;
       emit(state.copyWith(isLoading: false, failure: null, prompt: _prompt));
@@ -261,11 +272,17 @@ class AuthCubit extends Cubit<AuthState> {
     return needed;
   }
 
-  /// A started deletion is enough: the player is asked instead of the history being replaced, safe either way.
-  Future<bool> _mayHaveBeenDeleted(final String uid) async {
+  bool _isSignedIn(final String uid) => _auth.currentUser?.uid == uid;
+
+  /// A step of signing in to [uid]. Null when another account was signed in meanwhile, e.g. in another tab: its late
+  /// result or failure is ignored and that account stays signed in. A failure for [uid] itself signs it out, since a
+  /// half-prepared local history must not sync.
+  Future<T?> _forSignInOf<T>(final String uid, final Future<T> Function() step) async {
     try {
-      return await _auth.hasAccountDeletionRecord(uid);
+      final result = await step();
+      return _isSignedIn(uid) ? result : null;
     } catch (_) {
+      if (!_isSignedIn(uid)) return null;
       await _signOutLocally();
       rethrow;
     }
@@ -369,12 +386,10 @@ class AuthCubit extends Cubit<AuthState> {
           return;
         }
         if (await _askAboutRetainedHistory(uid)) return;
-        final bool replacesLocal;
-        try {
-          replacesLocal = await _history.wouldReplaceWithCloudData(uid);
-        } catch (_) {
-          await _signOutLocally();
-          rethrow;
+        final replacesLocal = await _forSignInOf(uid, () => _history.wouldReplaceWithCloudData(uid));
+        if (replacesLocal == null) {
+          emit(state.copyWith(isLoading: false));
+          return;
         }
         if (replacesLocal) {
           _cloudReplaceFor = uid;
@@ -389,15 +404,8 @@ class AuthCubit extends Cubit<AuthState> {
   /// Until local data is prepared for [uid], a sync could upload another profile's data into it, so a failure there
   /// signs out.
   Future<void> _completeSignedInUserTransition(final String uid) async {
-    bool stillSignedIn() => _auth.currentUser?.uid == uid;
-    final bool prepared;
-    try {
-      prepared = await _history.prepareFor(uid, stillSignedIn: stillSignedIn);
-    } catch (_) {
-      await _signOutLocally();
-      rethrow;
-    }
-    if (!prepared || !stillSignedIn()) {
+    final prepared = await _forSignInOf(uid, () => _history.prepareFor(uid, stillSignedIn: () => _isSignedIn(uid)));
+    if (prepared != true || !_isSignedIn(uid)) {
       emit(state.copyWith(isLoading: false));
       return;
     }
