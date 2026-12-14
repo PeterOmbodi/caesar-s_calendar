@@ -7,6 +7,7 @@ import 'package:caesar_puzzle/presentation/pages/achievements/achievements_scree
 import 'package:caesar_puzzle/presentation/pages/leaderboard/leaderboard_screen.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/bloc/public_profile_cubit.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_display.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/delete_account_dialog.dart';
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
 import 'package:caesar_puzzle/presentation/widgets/confirm_dialog.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_switch.dart';
@@ -79,21 +80,22 @@ class _AccountSectionState extends State<AccountSection> {
   Future<void> _showDeleteAccountDialog() async {
     final cubit = context.read<AuthCubit>();
     final provider = _providerLabel(widget.auth.user);
-    final shouldDelete = await ConfirmDialog.show(
+    if (provider == 'Apple' && !_canRevokeAppleAccess) {
+      await DeleteAccountDialog.showAppleUnsupported(context);
+      return;
+    }
+    final deleteLocalHistory = await DeleteAccountDialog.show(
       context,
-      title: S.current.accountDeleteTitle,
       message: [
         S.current.accountDeleteMessage,
         if (provider != null) S.current.accountDeleteConfirmIdentityMessage(provider),
       ].join('\n\n'),
-      cancelLabel: S.current.historySessionDialogCancel,
       confirmLabel: provider == null
           ? S.current.accountDeleteAction
           : S.current.accountDeleteContinueToProvider(provider),
-      destructive: true,
     );
-    if (!mounted || !shouldDelete) return;
-    await cubit.deleteAccount();
+    if (!mounted || deleteLocalHistory == null) return;
+    await cubit.deleteAccount(deleteLocalHistory: deleteLocalHistory);
   }
 
   @override
@@ -133,6 +135,10 @@ class _AccountSectionState extends State<AccountSection> {
     );
   }
 }
+
+/// As in the deletion flow: Apple access can be revoked only in the Apple apps.
+bool get _canRevokeAppleAccess =>
+    !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
 
 /// Apple first, as in the deletion flow: its token must be revoked.
 String? _providerLabel(final User? user) {

@@ -153,17 +153,79 @@ void main() {
     });
   });
 
+  group('history choice', () {
+    test('is recorded before cloud data is deleted and kept with the Auth-deleted stage', () async {
+      steps.cloudErrors = 1;
+
+      await expectLater(flow().run(deleteLocalHistory: true), throwsA(_stage(AccountDeletionStage.cloudCleanup)));
+      expect(marker.progress?.deleteLocalHistory, isTrue, reason: 'a relaunch must follow the choice');
+
+      await flow().run(deleteLocalHistory: true);
+
+      expect(marker.progress?.authDeleted, isTrue);
+      expect(marker.progress?.deleteLocalHistory, isTrue);
+    });
+
+    test('defaults to keeping the history', () async {
+      await flow().run();
+
+      expect(marker.progress?.deleteLocalHistory, isFalse);
+    });
+  });
+
   group('AccountDeletionRecovery', () {
     late AccountDeletionRecovery recovery;
     var resets = 0;
+    final deleted = <bool>[];
 
-    Future<void> reset() async {
+    Future<void> reset({required final bool deleteHistory}) async {
       resets++;
+      deleted.add(deleteHistory);
     }
 
     setUp(() {
       recovery = AccountDeletionRecovery(marker);
       resets = 0;
+      deleted.clear();
+    });
+
+    test('deletes the history only when the player chose it', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true, deleteLocalHistory: true);
+      await recovery.finishLocally('u1', reset);
+
+      marker.progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true, deleteLocalHistory: false);
+      await recovery.finishLocally('u1', reset);
+
+      expect(deleted, [true, false]);
+    });
+
+    test('a marker of an earlier build without a choice keeps the history', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1', authDeleted: true);
+
+      await recovery.finishLocally('u1', reset);
+
+      expect(deleted, [false]);
+      expect(marker.progress, isNull);
+    });
+
+    test("another account's choice is not applied", () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u2', authDeleted: true, deleteLocalHistory: true);
+
+      await recovery.finishLocally('u1', reset);
+
+      expect(deleted, [false]);
+    });
+
+    test('a failed reset keeps the choice for the relaunch', () async {
+      marker.progress = const AccountDeletionProgress(uid: 'u1', deleteLocalHistory: true);
+
+      await expectLater(
+        recovery.finishLocally('u1', ({required final bool deleteHistory}) async => throw StateError('locked')),
+        throwsA(isA<AccountDeletionFailure>()),
+      );
+
+      expect(marker.progress?.authDeleted, isTrue);
+      expect(marker.progress?.deleteLocalHistory, isTrue);
     });
 
     test('nothing to do without a marker', () async {
@@ -213,7 +275,7 @@ void main() {
       marker.progress = const AccountDeletionProgress(uid: 'u1');
 
       await expectLater(
-        recovery.finishLocally('u1', () async => throw StateError('locked')),
+        recovery.finishLocally('u1', ({required final bool deleteHistory}) async => throw StateError('locked')),
         throwsA(isA<AccountDeletionFailure>().having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isTrue)),
       );
       expect(marker.progress?.authDeleted, isTrue);
@@ -225,7 +287,7 @@ void main() {
         ..markError = StateError('disk full');
 
       await expectLater(
-        recovery.finishLocally('u1', () async => throw StateError('locked')),
+        recovery.finishLocally('u1', ({required final bool deleteHistory}) async => throw StateError('locked')),
         throwsA(isA<AccountDeletionFailure>().having((final f) => f.retriedOnLaunch, 'retriedOnLaunch', isFalse)),
       );
     });
@@ -331,15 +393,19 @@ class _Marker implements AccountDeletionMarker {
   Future<AccountDeletionProgress?> read() async => progress;
 
   @override
-  Future<void> start(final String uid) async {
+  Future<void> start(final String uid, {required final bool deleteLocalHistory}) async {
     if (startError case final error?) throw error;
-    progress = AccountDeletionProgress(uid: uid);
+    progress = AccountDeletionProgress(uid: uid, deleteLocalHistory: deleteLocalHistory);
   }
 
   @override
   Future<void> markAuthDeleted(final String uid) async {
     if (markError case final error?) throw error;
-    progress = AccountDeletionProgress(uid: uid, authDeleted: true);
+    progress = AccountDeletionProgress(
+      uid: uid,
+      authDeleted: true,
+      deleteLocalHistory: progress?.uid == uid ? progress?.deleteLocalHistory : null,
+    );
   }
 
   Object? clearError;

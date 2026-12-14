@@ -54,4 +54,7 @@ abstract class PuzzleHistoryRepository {
   Future<String?> getConfigJson(final String configId);
 
   Future<void> clearLocalData();
+
+  /// Queues all local history for upload to the signed-in account, as after a fresh install.
+  Future<void> markAllLocalDataForUpload();
 }

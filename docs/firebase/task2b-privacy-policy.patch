@@ -1,0 +1,144 @@
+--- a/en/index.html
++++ b/en/index.html
+@@ -189,7 +189,7 @@
+         App: <strong>Caesar Puzzle Calendar</strong><br />
+         Platform: <strong>Android and web</strong><br />
+         Developer: <strong>Peter Ombodi</strong><br />
+-        Last updated: <strong>December 1, 2026</strong>
++        Last updated: <strong>December 13, 2026</strong>
+       </p>
+ 
+       <p>
+@@ -296,9 +296,10 @@
+         <li>Turn leaderboards and “Show my name” off in Settings → Account &amp; Sync.</li>
+         <li>
+           Delete your account in Settings → Account &amp; Sync → Delete account. This deletes your synchronized data
+-          in Cloud Firestore, your leaderboard profile and entries, and your sign-in account, and clears local data
+-          on that device. Records in race rooms are not removed by this step; they are removed together with the
+-          room (section 6).
++          in Cloud Firestore, your leaderboard profile and entries, and your sign-in account. Game history stays on
++          your devices unless you choose to delete it there: on the device where you delete the account, and on your
++          other devices once they notice the deletion. Records in race rooms are not removed by this step; they are
++          removed together with the room (section 6).
+         </li>
+         <li>Remove local data by deleting the App or clearing its data.</li>
+         <li>You can also contact us to request access to or deletion of your data.</li>
+@@ -310,6 +311,10 @@
+         Account and synchronized data is kept while your account exists and is deleted when you delete your
+         account (section 8). Leaderboard data is kept while leaderboards are turned on. Race rooms are temporary
+         (section 6).
++      </p>
++      <p>
++        After you delete your account, we keep only a short record with its identifier (UID), so that your other
++        devices cannot upload the data again. It contains no name, email or game data.
+       </p>
+ 
+       <h2>10. Children’s Privacy</h2>
+--- a/ios/en/index.html
++++ b/ios/en/index.html
+@@ -166,7 +166,7 @@
+         App: <strong>Caesar Puzzle Calendar</strong><br />
+         Platform: <strong>iOS</strong><br />
+         Provided by: <strong>Anton Ombodi</strong><br />
+-        Last updated: <strong>December 1, 2026</strong>
++        Last updated: <strong>December 13, 2026</strong>
+       </p>
+ 
+       <p>
+@@ -273,9 +273,10 @@
+         <li>Turn leaderboards and “Show my name” off in Settings → Account &amp; Sync.</li>
+         <li>
+           Delete your account in Settings → Account &amp; Sync → Delete account. This deletes your synchronized data
+-          in Cloud Firestore, your leaderboard profile and entries, and your sign-in account, and clears local data
+-          on that device. Records in race rooms are not removed by this step; they are removed together with the
+-          room (section 6).
++          in Cloud Firestore, your leaderboard profile and entries, and your sign-in account. Game history stays on
++          your devices unless you choose to delete it there: on the device where you delete the account, and on your
++          other devices once they notice the deletion. Records in race rooms are not removed by this step; they are
++          removed together with the room (section 6).
+         </li>
+         <li>Remove local data by deleting the App or clearing its data.</li>
+         <li>You can also contact us to request access to or deletion of your data.</li>
+@@ -287,6 +288,10 @@
+         Account and synchronized data is kept while your account exists and is deleted when you delete your
+         account (section 8). Leaderboard data is kept while leaderboards are turned on. Race rooms are temporary
+         (section 6).
++      </p>
++      <p>
++        After you delete your account, we keep only a short record with its identifier (UID), so that your other
++        devices cannot upload the data again. It contains no name, email or game data.
+       </p>
+ 
+       <h2>10. Children’s Privacy</h2>
+--- a/ua/index.html
++++ b/ua/index.html
+@@ -189,7 +189,7 @@
+         Застосунок: <strong>Caesar Puzzle Calendar</strong><br />
+         Платформа: <strong>Android і веб</strong><br />
+         Розробник: <strong>Peter Ombodi</strong><br />
+-        Останнє оновлення: <strong>1 грудня 2026</strong>
++        Останнє оновлення: <strong>13 грудня 2026</strong>
+       </p>
+ 
+       <p>
+@@ -296,9 +296,10 @@
+         <li>Вимкніть рейтинги та «Показувати моє ім’я» в Налаштування → Акаунт і синхронізація.</li>
+         <li>
+           Видаліть обліковий запис у Налаштування → Акаунт і синхронізація → Видалити акаунт. Це видаляє
+-          синхронізовані дані в Cloud Firestore, ваш профіль і записи в рейтингах, обліковий запис входу та очищає
+-          локальні дані на цьому пристрої. Записи в кімнатах гонок на цьому кроці не видаляються; вони видаляються
+-          разом із кімнатою (розділ 6).
++          синхронізовані дані в Cloud Firestore, ваш профіль і записи в рейтингах та обліковий запис входу. Історія
++          ігор залишається на ваших пристроях, якщо ви не оберете її видалити: на пристрої, де ви видаляєте акаунт,
++          і на інших пристроях, коли вони виявлять видалення. Записи в кімнатах гонок на цьому кроці не видаляються;
++          вони видаляються разом із кімнатою (розділ 6).
+         </li>
+         <li>Видаліть локальні дані, видаливши Застосунок або очистивши його дані.</li>
+         <li>Ви також можете написати нам із запитом на доступ до ваших даних або їх видалення.</li>
+@@ -309,6 +310,10 @@
+       <p>
+         Дані облікового запису й синхронізації зберігаються, поки існує обліковий запис, і видаляються разом
+         із ним (розділ 8). Дані рейтингів зберігаються, поки рейтинги ввімкнені. Кімнати гонок тимчасові (розділ 6).
++      </p>
++      <p>
++        Після видалення облікового запису ми зберігаємо лише короткий запис із його ідентифікатором (UID), щоб інші
++        ваші пристрої не завантажили дані знову. Він не містить імені, email чи ігрових даних.
+       </p>
+ 
+       <h2>10. Конфіденційність дітей</h2>
+--- a/ios/ua/index.html
++++ b/ios/ua/index.html
+@@ -166,7 +166,7 @@
+         Застосунок: <strong>Caesar Puzzle Calendar</strong><br />
+         Платформа: <strong>iOS</strong><br />
+         Надає: <strong>Anton Ombodi</strong><br />
+-        Останнє оновлення: <strong>1 грудня 2026</strong>
++        Останнє оновлення: <strong>13 грудня 2026</strong>
+       </p>
+ 
+       <p>
+@@ -273,9 +273,10 @@
+         <li>Вимкніть рейтинги та «Показувати моє ім’я» в Налаштування → Акаунт і синхронізація.</li>
+         <li>
+           Видаліть обліковий запис у Налаштування → Акаунт і синхронізація → Видалити акаунт. Це видаляє
+-          синхронізовані дані в Cloud Firestore, ваш профіль і записи в рейтингах, обліковий запис входу та очищає
+-          локальні дані на цьому пристрої. Записи в кімнатах гонок на цьому кроці не видаляються; вони видаляються
+-          разом із кімнатою (розділ 6).
++          синхронізовані дані в Cloud Firestore, ваш профіль і записи в рейтингах та обліковий запис входу. Історія
++          ігор залишається на ваших пристроях, якщо ви не оберете її видалити: на пристрої, де ви видаляєте акаунт,
++          і на інших пристроях, коли вони виявлять видалення. Записи в кімнатах гонок на цьому кроці не видаляються;
++          вони видаляються разом із кімнатою (розділ 6).
+         </li>
+         <li>Видаліть локальні дані, видаливши Застосунок або очистивши його дані.</li>
+         <li>Ви також можете написати нам із запитом на доступ до ваших даних або їх видалення.</li>
+@@ -286,6 +287,10 @@
+       <p>
+         Дані облікового запису й синхронізації зберігаються, поки існує обліковий запис, і видаляються разом
+         із ним (розділ 8). Дані рейтингів зберігаються, поки рейтинги ввімкнені. Кімнати гонок тимчасові (розділ 6).
++      </p>
++      <p>
++        Після видалення облікового запису ми зберігаємо лише короткий запис із його ідентифікатором (UID), щоб інші
++        ваші пристрої не завантажили дані знову. Він не містить імені, email чи ігрових даних.
+       </p>
+ 
+       <h2>10. Конфіденційність дітей</h2>

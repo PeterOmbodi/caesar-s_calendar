@@ -129,11 +129,12 @@ class PublicProfileService {
     await _readServer(uid, player);
     // A local turn on or off from here on is handled by the run it queues.
     final consentVersion = player.consentVersion;
-    if (player.enabled != true || player.deletionPending) return;
+    if (player.enabled != true || player.deletionPending || _uid != uid) return;
 
     final nameVersion = player.nameVersion;
     final snapshot = await _publisher.build(uid: uid, displayName: _displayName(player), now: DateTime.now());
-    if (player.consentVersion != consentVersion) return;
+    // The local history may belong to another account by now.
+    if (player.consentVersion != consentVersion || _uid != uid) return;
     final key = snapshot.key;
     if (key != player.publishedKey) {
       if (!await _leaderboards.publish(uid: uid, snapshot: snapshot)) {
@@ -143,6 +144,7 @@ class PublicProfileService {
     }
     // A toggle during this run is published by the run it queues.
     player.published(key: key, nameVersionAtStart: nameVersion);
+    if (_uid != uid) return;
     await _leaderboards.renameAll(uid, snapshot.profile.nickname);
   }
 

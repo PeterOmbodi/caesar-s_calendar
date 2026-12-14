@@ -231,6 +231,9 @@ class PuzzleHistoryRepositoryImpl implements PuzzleHistoryRepository {
   @override
   Future<void> clearLocalData() => _dao.clearAllData();
 
+  @override
+  Future<void> markAllLocalDataForUpload() => _dao.markAllDirty();
+
   List<CalendarDayStats> _fillMissingDays(final DateTime from, final DateTime to, final List<CalendarStatsRow> rows) {
     final rowByDate = {for (final row in rows) row.puzzleDate: row};
     final stats = <CalendarDayStats>[];

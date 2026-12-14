@@ -38,6 +38,10 @@ class AuthService {
   static const _cloudStepTimeout = Duration(seconds: 30);
   static const _cloudCleanupTimeout = Duration(minutes: 2);
 
+  /// Security rules refuse writes under a UID while its deletion record is fresh. Covers the rest of the deletion
+  /// and the hour an already issued ID token stays valid; a retry renews it, an abandoned deletion stops blocking.
+  static const _deletionRecordLifetime = Duration(days: 1);
+
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final GoogleSignIn _google;
@@ -186,18 +190,33 @@ class AuthService {
   }
 
   /// Throws [AuthCanceledFailure] when the player cancels; see [AccountDeletionFlow].
-  Future<void> deleteCurrentAccount() async {
+  Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false}) async {
     if (!isAvailable) {
       throw const AuthUnavailableFailure();
     }
-    await AccountDeletionFlow(steps: _FirebaseAccountDeletionSteps(this), marker: _deletionMarker).run();
+    await AccountDeletionFlow(
+      steps: _FirebaseAccountDeletionSteps(this),
+      marker: _deletionMarker,
+    ).run(deleteLocalHistory: deleteLocalHistory);
   }
+
+  /// Throws [FirebaseAuthException] `user-not-found` when the account was deleted.
+  Future<void> reloadCurrentUser() async {
+    await _auth.currentUser?.reload();
+  }
+
+  /// Readable without a session: the device asking may already be signed out.
+  Future<bool> hasAccountDeletionRecord(final String uid) async =>
+      (await _firestore.doc(FirestorePaths.accountDeletionDoc(uid)).get(const GetOptions(source: Source.server)))
+          .exists;
 
   Future<InterruptedAccountDeletion> interruptedAccountDeletion() => _deletionRecovery.onLaunch(currentUser?.uid);
 
   /// Call after [deleteCurrentAccount]; see [AccountDeletionRecovery.finishLocally].
-  Future<void> finishAccountDeletionLocally(final String uid, final Future<void> Function() resetLocalProfile) =>
-      _deletionRecovery.finishLocally(uid, resetLocalProfile);
+  Future<void> finishAccountDeletionLocally(
+    final String uid,
+    final Future<void> Function({required bool deleteHistory}) resetLocalProfile,
+  ) => _deletionRecovery.finishLocally(uid, resetLocalProfile);
 
   Future<bool> isAccountDeletionPendingFor(final String uid) => _deletionRecovery.isPendingFor(uid);
 
@@ -210,12 +229,18 @@ class AuthService {
     final user = _auth.currentUser;
     if (user == null) return;
     final now = FieldValue.serverTimestamp();
-    await _firestore.collection('users').doc(user.uid).set({
-      'uid': user.uid,
-      'createdAt': now,
-      'updatedAt': now,
-      'isAnonymous': user.isAnonymous,
-    }, SetOptions(merge: true));
+    try {
+      await _firestore.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'createdAt': now,
+        'updatedAt': now,
+        'isAnonymous': user.isAnonymous,
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      // Refused while a deletion of this account is in progress; the session check decides what follows.
+      if (e.code != 'permission-denied') rethrow;
+      debugPrint('User document not written: $e');
+    }
   }
 
   String? _bestDisplayName(final User? user) {
@@ -291,6 +316,11 @@ class AuthService {
 
   /// Server reads: a cached snapshot could miss documents.
   Future<void> _deleteCloudData(final String uid) async {
+    // First, so that other devices of this account cannot write the data back while it is being deleted.
+    await _firestore
+        .doc(FirestorePaths.accountDeletionDoc(uid))
+        .set({'expireAt': Timestamp.fromDate(DateTime.now().add(_deletionRecordLifetime))})
+        .timeout(_cloudStepTimeout);
     await _deleteCollection(FirestorePaths.userSessions(uid));
     await _deleteCollection(FirestorePaths.userConfigs(uid));
     await _deleteCollection(FirestorePaths.userSolvedSolutions(uid));

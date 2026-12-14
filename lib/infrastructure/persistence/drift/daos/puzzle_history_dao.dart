@@ -131,6 +131,25 @@ class PuzzleHistoryDao extends DatabaseAccessor<AppDatabase> with _$PuzzleHistor
     });
   }
 
+  /// Remote ids of another account are dropped with the clean state.
+  Future<void> markAllDirty() async {
+    const dirty = Value(1);
+    await batch((final batch) {
+      batch
+        ..update(puzzleConfigs, const PuzzleConfigsCompanion(remoteId: Value(null), syncState: dirty))
+        ..update(puzzleSessions, const PuzzleSessionsCompanion(remoteId: Value(null), syncState: dirty))
+        ..update(
+          puzzleSolvedSolutions,
+          const PuzzleSolvedSolutionsCompanion(remoteId: Value(null), syncState: dirty),
+        )
+        ..update(
+          puzzleSolutionCounts,
+          const PuzzleSolutionCountsCompanion(remoteId: Value(null), syncState: dirty),
+        )
+        ..update(puzzleAssists, const PuzzleAssistsCompanion(remoteId: Value(null), syncState: dirty));
+    });
+  }
+
   Future<bool> hasAnySessions() async {
     final row = await (selectOnly(puzzleSessions)..addColumns([puzzleSessions.id.count()])).getSingle();
     return (row.read(puzzleSessions.id.count()) ?? 0) > 0;

@@ -2,20 +2,25 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:caesar_puzzle/infrastructure/achievements/public_profile_service.dart';
+import 'package:caesar_puzzle/infrastructure/auth/account_session_monitor.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
+import 'package:caesar_puzzle/infrastructure/auth/local_profile_store.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_status_service.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:injectable/injectable.dart';
 
 @lazySingleton
 class SyncRunner {
-  SyncRunner(this._auth, this._sync, this._publicProfile, this._status);
+  SyncRunner(this._auth, this._sync, this._publicProfile, this._status, this._profile, this._session);
 
   final AuthService _auth;
   final SyncService _sync;
   final PublicProfileService _publicProfile;
   final SyncStatusService _status;
+  final LocalProfileStore _profile;
+  final AccountSessionMonitor _session;
 
   AppLifecycleListener? _lifecycleListener;
   bool _running = false;
@@ -24,6 +29,7 @@ class SyncRunner {
   bool _pendingProfilePublish = false;
   Timer? _retryTimer;
   int _failures = 0;
+  bool _recheckSession = false;
 
   @visibleForTesting
   static List<Duration> retryDelays = const [
@@ -79,7 +85,8 @@ class SyncRunner {
     if (!_suspended || _running) {
       throw StateError('Exclusive sync requires a paused, idle SyncRunner.');
     }
-    if (await _auth.isSyncBlockedByAccountDeletion()) return;
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || await _isBlocked(uid) || !await _sessionAllowsWrites(uid)) return;
 
     _status.setSyncing();
     try {
@@ -96,13 +103,15 @@ class SyncRunner {
     if (_running || _suspended) return;
     _running = true;
     try {
-      // Would re-upload data of an interrupted account deletion.
-      if (await _auth.isSyncBlockedByAccountDeletion()) {
+      final uid = _auth.currentUser?.uid;
+      if (uid == null || await _isBlocked(uid)) {
         _pendingSync = false;
         _pendingProfilePublish = false;
         return;
       }
-      while (!_suspended && (_pendingSync || _pendingProfilePublish)) {
+      if (!await _sessionAllowsWrites(uid)) return;
+      // Writes of a previous account must not continue under the next one.
+      while (!_suspended && _auth.currentUser?.uid == uid && (_pendingSync || _pendingProfilePublish)) {
         final shouldSync = _pendingSync;
         final shouldPublishProfile = _pendingProfilePublish;
         _pendingSync = false;
@@ -121,10 +130,37 @@ class SyncRunner {
       }
     } catch (e) {
       debugPrint('Sync failed: $e');
+      // Refused writes can mean a deletion of this account on another device.
+      if (e is FirebaseException && e.code == 'permission-denied') _recheckSession = true;
       _status.setError(e);
       _scheduleRetry();
     } finally {
       _running = false;
+    }
+  }
+
+  /// An interrupted deletion of [uid], local history that belongs to no account or another one, or history kept
+  /// from a deleted account that the player has not yet decided about.
+  Future<bool> _isBlocked(final String uid) async =>
+      await _auth.isSyncBlockedByAccountDeletion() ||
+      await _profile.boundUid() != uid ||
+      await _profile.retainedFrom() != null;
+
+  /// Offline, the queued work waits for the next retry; for an ended session it is dropped.
+  Future<bool> _sessionAllowsWrites(final String uid) async {
+    final force = _recheckSession;
+    _recheckSession = false;
+    switch (await _session.verify(expectedUid: uid, force: force)) {
+      case SessionValid():
+        return true;
+      case SessionUnverified():
+        _scheduleRetry();
+        return false;
+      case SessionAbsent() || SessionAccountDeleted() || SessionEnded():
+        _pendingSync = false;
+        _pendingProfilePublish = false;
+        _cancelRetry();
+        return false;
     }
   }
 
@@ -142,6 +178,8 @@ class SyncRunner {
 
   void _onLifecycleChanged(final AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // The account may have been deleted on another device meanwhile.
+      _recheckSession = true;
       requestSync();
     }
   }

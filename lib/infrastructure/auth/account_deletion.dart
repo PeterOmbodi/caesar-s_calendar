@@ -38,20 +38,24 @@ abstract interface class AccountDeletionSteps {
 }
 
 final class AccountDeletionProgress {
-  const AccountDeletionProgress({required this.uid, this.authDeleted = false});
+  const AccountDeletionProgress({required this.uid, this.authDeleted = false, this.deleteLocalHistory});
 
   final String uid;
 
   /// Until then the account may still exist, so its local profile must be kept.
   final bool authDeleted;
+
+  /// The player's choice in the deletion dialog. Null in markers of earlier builds, which keep the history.
+  final bool? deleteLocalHistory;
 }
 
 /// Blocks sync for a UID whose deletion has started, so deleted data is not uploaded again.
 abstract interface class AccountDeletionMarker {
   Future<AccountDeletionProgress?> read();
 
-  Future<void> start(final String uid);
+  Future<void> start(final String uid, {required final bool deleteLocalHistory});
 
+  /// Keeps the history choice recorded by [start] for the same UID.
   Future<void> markAuthDeleted(final String uid);
 
   Future<void> clear();
@@ -70,11 +74,22 @@ final class SharedPreferencesAccountDeletionMarker implements AccountDeletionMar
 
   @override
   Future<AccountDeletionProgress?> read() async {
-    final raw = (await _preferences()).getString(_key);
+    final preferences = await _preferences();
+    // Another browser tab may have written it.
+    await preferences.reload();
+    final raw = preferences.getString(_key);
     if (raw == null) return null;
     try {
-      if (jsonDecode(raw) case {'uid': final String uid, 'authDeleted': final bool authDeleted}) {
-        return AccountDeletionProgress(uid: uid, authDeleted: authDeleted);
+      final decoded = jsonDecode(raw);
+      if (decoded case {'uid': final String uid, 'authDeleted': final bool authDeleted}) {
+        return AccountDeletionProgress(
+          uid: uid,
+          authDeleted: authDeleted,
+          deleteLocalHistory: switch (decoded) {
+            {'deleteLocalHistory': final bool choice} => choice,
+            _ => null,
+          },
+        );
       }
     } on FormatException {
       // Earlier builds stored the bare UID.
@@ -83,15 +98,29 @@ final class SharedPreferencesAccountDeletionMarker implements AccountDeletionMar
   }
 
   @override
-  Future<void> start(final String uid) => _write(AccountDeletionProgress(uid: uid));
+  Future<void> start(final String uid, {required final bool deleteLocalHistory}) =>
+      _write(AccountDeletionProgress(uid: uid, deleteLocalHistory: deleteLocalHistory));
 
   @override
-  Future<void> markAuthDeleted(final String uid) => _write(AccountDeletionProgress(uid: uid, authDeleted: true));
+  Future<void> markAuthDeleted(final String uid) async {
+    final current = await read();
+    await _write(
+      AccountDeletionProgress(
+        uid: uid,
+        authDeleted: true,
+        deleteLocalHistory: current?.uid == uid ? current?.deleteLocalHistory : null,
+      ),
+    );
+  }
 
   Future<void> _write(final AccountDeletionProgress progress) async {
     final saved = await (await _preferences()).setString(
       _key,
-      jsonEncode({'uid': progress.uid, 'authDeleted': progress.authDeleted}),
+      jsonEncode({
+        'uid': progress.uid,
+        'authDeleted': progress.authDeleted,
+        if (progress.deleteLocalHistory case final choice?) 'deleteLocalHistory': choice,
+      }),
     );
     if (!saved) throw StateError('Account deletion marker was not saved');
   }
@@ -144,11 +173,17 @@ final class AccountDeletionRecovery {
 
   Future<bool> isPendingFor(final String uid) async => (await _marker.read())?.uid == uid;
 
+  /// Resets the local profile of the deleted [uid]; its history is deleted only when the player chose that.
+  ///
   /// Throws [AccountDeletionFailure] with [AccountDeletionFailure.retriedOnLaunch] telling whether the next launch
   /// repeats the cleanup.
-  Future<void> finishLocally(final String uid, final Future<void> Function() resetLocalProfile) async {
+  Future<void> finishLocally(
+    final String uid,
+    final Future<void> Function({required bool deleteHistory}) resetLocalProfile,
+  ) async {
     try {
-      await resetLocalProfile();
+      final pending = await _marker.read();
+      await resetLocalProfile(deleteHistory: pending?.uid == uid && pending?.deleteLocalHistory == true);
       await _marker.clear();
     } catch (e) {
       throw AccountDeletionFailure(
@@ -179,7 +214,8 @@ final class AccountDeletionFlow {
   final AccountDeletionSteps steps;
   final AccountDeletionMarker marker;
 
-  Future<void> run() async {
+  /// [deleteLocalHistory] is recorded before any irreversible step, so a relaunch after a crash follows it.
+  Future<void> run({final bool deleteLocalHistory = false}) async {
     final uid = steps.currentUid;
     if (uid == null) throw const AuthUnavailableFailure('No signed-in user to delete');
 
@@ -190,7 +226,10 @@ final class AccountDeletionFlow {
     if (confirmed.uid != uid) throw const AccountDeletionWrongUserFailure();
     final appleCode = revokesApple ? _requireAppleCode(confirmed) : null;
 
-    await _guard(AccountDeletionStage.preparation, () => marker.start(uid));
+    await _guard(
+      AccountDeletionStage.preparation,
+      () => marker.start(uid, deleteLocalHistory: deleteLocalHistory),
+    );
     // Security rules reject cleanup once the Auth user is deleted.
     await _guard(AccountDeletionStage.cloudCleanup, () => steps.deleteCloudData(uid));
     if (appleCode != null) {

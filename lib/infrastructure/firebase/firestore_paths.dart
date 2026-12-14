@@ -3,6 +3,7 @@ class FirestorePaths {
   static const String publicUsers = 'publicUsers';
   static const String leaderboards = 'leaderboards';
   static const String leaderboardEntries = 'entries';
+  static const String accountDeletions = 'accountDeletions';
 
   static String userDoc(final String uid) => '$users/$uid';
   static String userSessions(final String uid) => '${userDoc(uid)}/sessions';
@@ -11,5 +12,6 @@ class FirestorePaths {
   static String userAssists(final String uid) => '${userDoc(uid)}/assists';
 
   static String publicUserDoc(final String uid) => '$publicUsers/$uid';
+  static String accountDeletionDoc(final String uid) => '$accountDeletions/$uid';
   static String leaderboardEntriesOf(final String boardId) => '$leaderboards/$boardId/$leaderboardEntries';
 }
