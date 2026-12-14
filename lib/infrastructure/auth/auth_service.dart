@@ -161,10 +161,15 @@ class AuthService {
     }
   }
 
+  /// Without these scopes Apple creates an authorization that never shares the email or name, also for a later
+  /// sign-in that asks for them.
+  static AppleAuthProvider _appleProvider() => AppleAuthProvider()
+    ..addScope('email')
+    ..addScope('name');
+
   Future<Either<AuthFailure, UserCredential>> _signInWithAppleOnWeb() async {
     try {
-      final provider = AppleAuthProvider();
-      final result = await _auth.signInWithPopup(provider).timeout(_webPopupSignInTimeout);
+      final result = await _auth.signInWithPopup(_appleProvider()).timeout(_webPopupSignInTimeout);
       await _ensureUserDoc();
       return Right(result);
     } on FirebaseAuthException catch (e) {
@@ -269,7 +274,7 @@ class AuthService {
       if (providerIds.contains(appleProviderId)) {
         if (kIsWeb) throw const AccountDeletionUnsupportedFailure();
         // Returns the fresh authorization code required for revoke.
-        final result = await user.reauthenticateWithProvider(AppleAuthProvider());
+        final result = await user.reauthenticateWithProvider(_appleProvider());
         return AccountReauthentication(
           uid: result.user?.uid ?? user.uid,
           appleAuthorizationCode: result.additionalUserInfo?.authorizationCode,
