@@ -9,6 +9,7 @@ import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice.dart';
 import 'package:caesar_puzzle/infrastructure/auth/local_profile_store.dart';
+import 'package:caesar_puzzle/infrastructure/auth/notice_leadership.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -30,8 +31,8 @@ class AuthCubit extends Cubit<AuthState> {
     this._profile,
     this._notices,
     this._session,
+    this._leadership,
   ) : _noticePollInterval = const Duration(seconds: 1),
-      _noticeTakeoverDelay = const Duration(seconds: 5),
       super(AuthState.initial(isAvailable: _auth.isAvailable)) {
     _init();
   }
@@ -45,9 +46,9 @@ class AuthCubit extends Cubit<AuthState> {
     this._syncRunner,
     this._profile,
     this._notices,
-    this._session, {
+    this._session,
+    this._leadership, {
     required this._noticePollInterval,
-    required this._noticeTakeoverDelay,
   }) : super(AuthState.initial(isAvailable: _auth.isAvailable)) {
     _init();
   }
@@ -60,17 +61,20 @@ class AuthCubit extends Cubit<AuthState> {
   final LocalProfileStore _profile;
   final DeletedAccountNotices _notices;
   final AccountSessionMonitor _session;
+  final NoticeLeadership _leadership;
 
-  /// How often an open deleted-account question looks for a decision made in another browser tab.
+  /// How often an open deleted-account question checks whether it was settled elsewhere, e.g. by a sign-in.
   final Duration _noticePollInterval;
 
-  /// After that, a decision of another tab that is still not applied is applied here: the tab may be closed.
-  final Duration _noticeTakeoverDelay;
+  final DateTime _launchedAt = DateTime.now();
 
   StreamSubscription<User?>? _sub;
   StreamSubscription<SessionCheck>? _endings;
   Timer? _noticePoll;
-  DateTime? _foreignDecisionSeenAt;
+  String? _askingAbout;
+
+  /// This tab's turn to ask; completing it lets the next waiting tab ask.
+  Completer<void>? _turn;
   String? _lastUid;
   String? _handlingDeletionOf;
 
@@ -256,10 +260,21 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> deleteDeletedAccountHistory() => _decideDeletedAccount(LocalHistoryDecision.delete);
 
-  /// The dialog was dismissed: nothing is deleted and the question returns on the next launch.
+  /// The dialog was dismissed: nothing is deleted, other open tabs do not ask, the next launch does.
   void postponeDeletedAccountDecision() {
+    final uid = state.deletedAccountUid;
     _stopNoticePolling();
     emit(state.copyWith(deletedAccountUid: null));
+    if (uid == null) {
+      _endTurn();
+      return;
+    }
+    unawaited(
+      _notices
+          .postpone(uid, DateTime.now())
+          .catchError((final Object e) => debugPrint('Deleted account notice not postponed: $e'))
+          .whenComplete(_endTurn),
+    );
   }
 
   void dismissEndedSession() => emit(state.copyWith(endedSessionUid: null));
@@ -288,18 +303,48 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// A question left open, or a decision that a closed tab or a killed app did not apply.
   Future<void> _resumeDeletedAccountNotice() async {
+    if ((await _notices.current())?.uid case final uid?) _askAboutDeletedAccount(uid);
+  }
+
+  /// Waits for this tab's turn, so that one tab of the browser asks at a time.
+  void _askAboutDeletedAccount(final String uid) {
+    if (_askingAbout == uid) return;
+    _askingAbout = uid;
+    unawaited(
+      _leadership
+          .runExclusive(() => _askDuringTurn(uid))
+          .catchError((final Object e) => debugPrint('Deleted account question failed: $e'))
+          .whenComplete(() {
+            if (_askingAbout == uid) _askingAbout = null;
+          }),
+    );
+  }
+
+  /// Holds the turn until the question is answered, postponed or settled elsewhere.
+  Future<void> _askDuringTurn(final String uid) async {
+    if (isClosed) return;
     final notice = await _notices.current();
-    if (notice == null) return;
+    if (notice == null || notice.uid != uid) return;
     if (notice.decision case final decision?) {
-      await _runWithSyncPaused(() => _applyHistoryDecision(notice.uid, decision));
+      await _runWithSyncPaused(() => _applyHistoryDecision(uid, decision));
       return;
     }
-    if (await _profile.retainedFrom() != notice.uid) {
-      await _notices.close(notice.uid);
+    if (notice.postponedAt case final at? when !at.isBefore(_launchedAt)) return;
+    if (await _profile.retainedFrom() != uid) {
+      await _notices.close(uid);
       return;
     }
-    emit(state.copyWith(deletedAccountUid: notice.uid));
-    _startNoticePolling(notice.uid);
+    if (isClosed) return;
+    final turn = _turn = Completer<void>();
+    emit(state.copyWith(deletedAccountUid: uid));
+    _startNoticePolling(uid);
+    await turn.future;
+  }
+
+  void _endTurn() {
+    final turn = _turn;
+    _turn = null;
+    if (turn != null && !turn.isCompleted) turn.complete();
   }
 
   /// Only the history of [uid] is deleted, and only when the player chose it; otherwise it stays retained.
@@ -335,7 +380,7 @@ class AuthCubit extends Cubit<AuthState> {
   /// True when the player must first decide about kept history; the request is emitted and sync stays paused.
   Future<bool> _askAboutRetainedHistory(final String uid) async {
     final bound = await _profile.boundUid();
-    if (bound != null && bound != uid && await _wasDeleted(bound)) {
+    if (bound != null && bound != uid && await _mayHaveBeenDeleted(bound)) {
       await _detachHistoryFrom(bound);
     }
     if (await _profile.retainedFrom() == null) return false;
@@ -349,8 +394,9 @@ class AuthCubit extends Cubit<AuthState> {
     return true;
   }
 
-  /// Signing in to another account would otherwise replace the history of a deleted one without asking.
-  Future<bool> _wasDeleted(final String uid) async {
+  /// Signing in to another account would otherwise replace the history of a deleted one without asking. A started
+  /// deletion is enough: the player is asked instead of the history being replaced, which is safe either way.
+  Future<bool> _mayHaveBeenDeleted(final String uid) async {
     try {
       return await _auth.hasAccountDeletionRecord(uid);
     } catch (_) {
@@ -370,10 +416,12 @@ class AuthCubit extends Cubit<AuthState> {
       emit(state.copyWith(isLoading: false));
     } catch (e) {
       emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
+    } finally {
+      _endTurn();
     }
   }
 
-  /// Applying twice is harmless, so another tab may finish what a closed one started.
+  /// Applying twice is harmless, so the next turn may finish what a closed tab started.
   Future<void> _applyHistoryDecision(final String uid, final LocalHistoryDecision decision) async {
     // History handed over to another account is not this question's to delete.
     final stillRetained = await _profile.retainedFrom() == uid && await _profile.boundUid() == null;
@@ -393,28 +441,19 @@ class AuthCubit extends Cubit<AuthState> {
   void _stopNoticePolling() {
     _noticePoll?.cancel();
     _noticePoll = null;
-    _foreignDecisionSeenAt = null;
   }
 
+  /// Signing in with upload or deletion of the kept history closes the notice, also in another tab.
   Future<void> _pollNotice(final String uid) async {
     if (state.deletedAccountUid != uid) {
       _stopNoticePolling();
       return;
     }
     try {
-      final notice = await _notices.current();
-      if (notice?.uid != uid) {
-        _stopNoticePolling();
-        if (state.deletedAccountUid == uid) emit(state.copyWith(deletedAccountUid: null));
-        return;
-      }
-      final decision = notice!.decision;
-      if (decision == null) return;
-      final seenAt = _foreignDecisionSeenAt ??= DateTime.now();
-      if (DateTime.now().difference(seenAt) < _noticeTakeoverDelay) return;
+      if ((await _notices.current())?.uid == uid) return;
       _stopNoticePolling();
       if (state.deletedAccountUid == uid) emit(state.copyWith(deletedAccountUid: null));
-      await _runWithSyncPaused(() => _applyHistoryDecision(uid, decision));
+      _endTurn();
     } catch (e) {
       debugPrint('Deleted account notice check failed: $e');
     }
@@ -437,7 +476,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> _onAccountDeletedElsewhere(final String uid) async {
     // Checks of several triggers can report the same deletion at once.
-    if (state.deletedAccountUid == uid || _handlingDeletionOf == uid) return;
+    if (state.deletedAccountUid == uid || _askingAbout == uid || _handlingDeletionOf == uid) return;
     _handlingDeletionOf = uid;
     try {
       await _endDeletedAccountSession(uid);
@@ -468,10 +507,9 @@ class AuthCubit extends Cubit<AuthState> {
         pendingCloudReplace: null,
         pendingRetainedHistory: null,
         endedSessionUid: null,
-        deletedAccountUid: uid,
       ),
     );
-    _startNoticePolling(uid);
+    _askAboutDeletedAccount(uid);
   }
 
   /// The history and its binding stay: signing in to the same account continues as before.
@@ -596,6 +634,7 @@ class AuthCubit extends Cubit<AuthState> {
   @override
   Future<void> close() async {
     _stopNoticePolling();
+    _endTurn();
     await _sub?.cancel();
     await _endings?.cancel();
     return super.close();

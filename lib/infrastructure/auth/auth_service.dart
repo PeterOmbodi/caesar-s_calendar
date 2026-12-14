@@ -210,7 +210,7 @@ class AuthService {
     await _auth.currentUser?.reload();
   }
 
-  /// Readable without a session: the device asking may already be signed out.
+  /// Only that a deletion of [uid] was started; it may have failed and left the account in place.
   Future<bool> hasAccountDeletionRecord(final String uid) async =>
       (await _firestore.doc(FirestorePaths.accountDeletionDoc(uid)).get(const GetOptions(source: Source.server)))
           .exists;

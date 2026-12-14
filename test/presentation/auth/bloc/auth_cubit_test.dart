@@ -8,6 +8,7 @@ import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice.dart';
 import 'package:caesar_puzzle/infrastructure/auth/local_profile_store.dart';
+import 'package:caesar_puzzle/infrastructure/auth/notice_leadership.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
 import 'package:caesar_puzzle/presentation/auth/bloc/auth_cubit.dart';
@@ -26,6 +27,7 @@ void main() {
   late _History history;
   late _Session session;
   late MemoryValueStore store;
+  late NoticeLeadership leadership;
 
   AuthCubit cubit() => AuthCubit.withNoticeTimings(
     auth,
@@ -34,14 +36,15 @@ void main() {
     PuzzleHistoryUseCase(history),
     runner,
     LocalProfileStore(store),
-    DeletedAccountNotices.withSettle(store, Duration.zero),
+    DeletedAccountNotices(store),
     session,
+    leadership,
     noticePollInterval: const Duration(milliseconds: 5),
-    noticeTakeoverDelay: const Duration(milliseconds: 50),
   );
 
   setUp(() {
     store = MemoryValueStore();
+    leadership = InProcessNoticeLeadership();
     auth = _Auth();
     sync = _Sync();
     runner = _Runner();
@@ -528,7 +531,9 @@ void main() {
       await pumpEventQueue();
 
       authCubit.postponeDeletedAccountDecision();
+      await pumpEventQueue();
       await authCubit.close();
+      await Future<void>.delayed(const Duration(milliseconds: 1));
       final relaunched = cubit();
       await pumpEventQueue();
 
@@ -581,7 +586,7 @@ void main() {
       await authCubit.uploadRetainedHistory();
       expect(store.values[_bound], 'u2');
 
-      final otherTab = DeletedAccountNotices.withSettle(store, Duration.zero);
+      final otherTab = DeletedAccountNotices(store);
       expect(await otherTab.decide(question!, LocalHistoryDecision.delete), isNull, reason: 'the question is closed');
       expect(history.clearCount, 0);
       await authCubit.close();
@@ -602,64 +607,105 @@ void main() {
     });
 
     group('browser tabs', () {
-      Future<AuthCubit> asking() async {
-        final authCubit = await signedIn();
+      // Two cubits over one storage, database and lock stand for two tabs of one browser profile.
+      Future<List<AuthCubit>> twoTabs() async {
+        store.values[_bound] = 'u1';
+        auth.user = _User('u1');
+        final tabs = [cubit(), cubit()];
+        await pumpEventQueue();
         session.end(const SessionAccountDeleted('u1'));
         await pumpEventQueue();
-        return authCubit;
+        return tabs;
       }
 
-      test('a decision applied in another tab closes the question here', () async {
-        final authCubit = await asking();
-        final otherTab = DeletedAccountNotices.withSettle(store, Duration.zero);
+      Iterable<AuthCubit> asking(final List<AuthCubit> tabs) =>
+          tabs.where((final t) => !t.isClosed && t.state.deletedAccountUid == 'u1');
 
-        await otherTab.decide('u1', LocalHistoryDecision.keep);
-        await otherTab.close('u1');
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+      Future<void> closeAll(final List<AuthCubit> tabs) async {
+        for (final tab in tabs) {
+          if (!tab.isClosed) await tab.close();
+        }
+      }
 
-        expect(authCubit.state.deletedAccountUid, isNull);
-        expect(history.clearCount, 0);
-        await authCubit.close();
+      test('only one tab asks', () async {
+        final tabs = await twoTabs();
+
+        expect(asking(tabs), hasLength(1));
+        await closeAll(tabs);
       });
 
-      test('a decision left unapplied by a closed tab is finished here once', () async {
-        final authCubit = await asking();
-        final closedTab = DeletedAccountNotices.withSettle(store, Duration.zero);
+      test('an answer in the asking tab settles the question for the other one', () async {
+        final tabs = await twoTabs();
 
-        await closedTab.decide('u1', LocalHistoryDecision.delete);
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await asking(tabs).single.keepDeletedAccountHistory();
+        await pumpEventQueue();
 
-        expect(authCubit.state.deletedAccountUid, isNull);
-        expect(history.clearCount, 1);
+        expect(asking(tabs), isEmpty);
         expect(store.values, isNot(contains('deleted_account_notice')));
-        await authCubit.close();
+        await closeAll(tabs);
       });
 
-      test('a decision of a tab that is still applying it is not applied twice', () async {
-        final authCubit = await asking();
-        final otherTab = DeletedAccountNotices.withSettle(store, Duration.zero);
+      test('the decision is applied once', () async {
+        final tabs = await twoTabs();
 
-        await otherTab.decide('u1', LocalHistoryDecision.delete);
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-        await otherTab.close('u1');
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-
-        expect(history.clearCount, 0, reason: 'the other tab applies it');
-        expect(authCubit.state.deletedAccountUid, isNull);
-        await authCubit.close();
-      });
-
-      test('a relaunch finishes a decision that was not applied', () async {
-        final authCubit = await asking();
-        await DeletedAccountNotices.withSettle(store, Duration.zero).decide('u1', LocalHistoryDecision.delete);
-        await authCubit.close();
-
-        final relaunched = cubit();
+        await asking(tabs).single.deleteDeletedAccountHistory();
         await pumpEventQueue();
 
         expect(history.clearCount, 1);
-        expect(relaunched.state.deletedAccountUid, isNull);
+        expect(asking(tabs), isEmpty);
+        await closeAll(tabs);
+      });
+
+      test('closing the asking tab hands the question to the other one', () async {
+        final tabs = await twoTabs();
+        final first = asking(tabs).single;
+
+        await first.close();
+        await pumpEventQueue();
+
+        expect(asking(tabs).single, isNot(same(first)));
+        await closeAll(tabs);
+      });
+
+      test('a decision stored by a tab closed before applying it is finished by the next turn', () async {
+        final tabs = await twoTabs();
+        final first = asking(tabs).single;
+
+        await DeletedAccountNotices(store).decide('u1', LocalHistoryDecision.delete);
+        await first.close();
+        await pumpEventQueue();
+
+        expect(history.clearCount, 1);
+        expect(asking(tabs), isEmpty);
+        expect(store.values, isNot(contains('deleted_account_notice')));
+        await closeAll(tabs);
+      });
+
+      test('dismissing in one tab keeps the other quiet; the next launch asks', () async {
+        final tabs = await twoTabs();
+
+        asking(tabs).single.postponeDeletedAccountDecision();
+        await pumpEventQueue();
+
+        expect(asking(tabs), isEmpty);
+        expect(history.clearCount, 0);
+        await closeAll(tabs);
+
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        final relaunched = cubit();
+        await pumpEventQueue();
+        expect(relaunched.state.deletedAccountUid, 'u1');
         await relaunched.close();
+      });
+
+      test('a sign-in that takes the history over closes the question in the asking tab', () async {
+        final tabs = await twoTabs();
+
+        await DeletedAccountNotices(store).close('u1');
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(asking(tabs), isEmpty);
+        await closeAll(tabs);
       });
     });
   });

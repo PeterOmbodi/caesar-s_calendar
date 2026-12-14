@@ -175,9 +175,10 @@ describe('deletion record', () => {
     await allowed(deviceA.set('accountDeletions/u1', deletionRecord()));
   });
 
-  test('can be read without a session but not listed', async () => {
+  test('is read by a signed-in player, not without a session, and never listed', async () => {
     await allowed(deviceA.set('accountDeletions/u1', deletionRecord()));
-    await allowed(signedOut.get('accountDeletions/u1'));
+    await allowed(otherUser.get('accountDeletions/u1'));
+    await denied(signedOut.get('accountDeletions/u1'));
     await denied(signedOut.get('accountDeletions'));
     await denied(otherUser.get('accountDeletions'));
   });

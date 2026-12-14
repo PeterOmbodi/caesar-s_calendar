@@ -68,21 +68,15 @@ void main() {
   });
 
   for (final code in ['user-disabled', 'user-token-expired', 'invalid-user-token']) {
-    test('$code without a deletion record only ends the session', () async {
-      auth.reloadError = FirebaseAuthException(code: code);
+    test('$code only ends the session, even with a deletion record', () async {
+      auth
+        ..reloadError = FirebaseAuthException(code: code)
+        ..deletionRecord = true;
 
       expect(await monitor.verify(), isA<SessionEnded>());
-      expect(auth.recordChecks, 1);
+      expect(auth.recordChecks, 0, reason: 'a started deletion may have failed');
     });
   }
-
-  test('an expired token with a deletion record is a deletion', () async {
-    auth
-      ..reloadError = FirebaseAuthException(code: 'user-token-expired')
-      ..deletionRecord = true;
-
-    expect(await monitor.verify(), isA<SessionAccountDeleted>());
-  });
 
   for (final error in <Object>[
     FirebaseAuthException(code: 'network-request-failed'),
@@ -105,27 +99,23 @@ void main() {
     expect(await monitor.verify(), isA<SessionUnverified>());
   });
 
-  test('the SDK dropping the user before the check is explained by the deletion record', () async {
+  test('a session the SDK dropped before the check only ends it, even with a deletion record', () async {
     auth
       ..user = null
       ..deletionRecord = true;
 
-    expect(await monitor.verify(expectedUid: 'u1'), isA<SessionAccountDeleted>());
+    expect(await monitor.verify(expectedUid: 'u1'), isA<SessionEnded>());
     expect(auth.reloads, 0);
   });
 
-  test('the SDK dropping the user during the reload is explained too', () async {
-    auth
-      ..dropUserOnReload = true
-      ..deletionRecord = false;
+  test('a session the SDK dropped during the reload only ends it', () async {
+    auth.dropUserOnReload = true;
 
     expect(await monitor.verify(), isA<SessionEnded>());
   });
 
-  test('an unanswered record check after a lost session keeps it a plain sign-out', () async {
-    auth
-      ..user = null
-      ..recordError = StateError('offline');
+  test('a lost session is reported as ended', () async {
+    auth.user = null;
 
     expect(await monitor.explainLostSession('u1'), isA<SessionEnded>());
     await pumpEventQueue();
@@ -165,7 +155,6 @@ class _Auth implements AuthService {
   Future<void>? reloadGate;
   bool dropUserOnReload = false;
   bool deletionRecord = false;
-  Object? recordError;
 
   @override
   User? get currentUser => user;
@@ -181,7 +170,6 @@ class _Auth implements AuthService {
   @override
   Future<bool> hasAccountDeletionRecord(final String uid) async {
     recordChecks++;
-    if (recordError case final error?) throw error;
     return deletionRecord;
   }
 

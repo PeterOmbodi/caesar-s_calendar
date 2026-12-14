@@ -52,9 +52,10 @@ service cloud.firestore {
       }
     }
 
-    // Written by the deleting device before any data is deleted. Readable without a session, so a device that was
-    // already signed out can tell a deletion from an ordinary sign-out; it cannot be listed. Only an owner can renew
-    // it, never shorten or remove it, so an interrupted deletion stops blocking writes once it expires.
+    // Written by the deleting device before any data is deleted. It only shows that a deletion started. A player
+    // signing in to another account reads it, so that history of a possibly deleted account is not replaced without
+    // asking; it cannot be listed. Only an owner can renew it, never shorten or remove it, so an interrupted deletion
+    // stops blocking creates once it expires.
     match /accountDeletions/{uid} {
       function isRecord(data) {
         return data.keys().hasOnly(['expireAt'])
@@ -63,7 +64,7 @@ service cloud.firestore {
           && data.expireAt < request.time + duration.value(2, 'd');
       }
 
-      allow get: if true;
+      allow get: if isSignedIn();
       allow create: if isOwner(uid) && isRecord(request.resource.data);
       allow update: if isOwner(uid) && isRecord(request.resource.data)
         && request.resource.data.expireAt >= resource.data.expireAt;
