@@ -204,6 +204,22 @@ void main() {
       await authCubit.close();
     });
 
+    test('a token refresh after the identity check keeps the screen locked until the deletion ends', () async {
+      final authCubit = await signedIn();
+      bool? loadingAfterRefresh;
+      auth.duringDelete = () async {
+        auth.emitUser();
+        await pumpEventQueue();
+        loadingAfterRefresh = authCubit.state.isLoading;
+      };
+
+      await authCubit.deleteAccount();
+
+      expect(loadingAfterRefresh, isTrue);
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
     test('the deletion does not count as a lost session', () async {
       final authCubit = await signedIn();
 
@@ -730,6 +746,9 @@ class _Auth implements AuthService {
   final deleteErrors = <Object>[];
   int deleteCount = 0;
 
+  /// Runs inside the deletion, after the identity check.
+  Future<void> Function()? duringDelete;
+
   AccountDeletionProgress? get pending => marker.progress;
   set pending(final AccountDeletionProgress? value) => marker.progress = value;
   set markError(final Object? error) => marker.markError = error;
@@ -739,6 +758,7 @@ class _Auth implements AuthService {
   Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false}) async {
     deleteCount++;
     final uid = user!.uid;
+    if (duringDelete case final hook?) await hook();
     if (deleteErrors.isNotEmpty) {
       final error = deleteErrors.removeAt(0);
       if (error is! AuthCanceledFailure) {

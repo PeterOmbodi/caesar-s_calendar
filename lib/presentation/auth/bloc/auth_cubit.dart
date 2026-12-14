@@ -502,7 +502,8 @@ class AuthCubit extends Cubit<AuthState> {
   void _onUserChanged(final User? user) {
     final previous = _lastUid;
     _lastUid = user?.uid;
-    emit(state.copyWith(user: user, isLoading: false));
+    // A reauthentication also refreshes the token, mid-operation; the operation itself ends the loading.
+    emit(state.copyWith(user: user));
     if (user != null || previous == null) return;
     if (_expectedSignOutUid == previous) {
       _expectedSignOutUid = null;
