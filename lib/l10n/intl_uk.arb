@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Не вдалося відкрити веб-версію.",
   "accountRetainedHistoryCancel": "Скасувати вхід",
   "accountRetainedHistoryDelete": "Видалити історію",
-  "accountRetainedHistoryMessage": "На цьому пристрої є історія ігор видаленого акаунта. Завантаж її в акаунт, у який входиш, або видали. Якщо скасуєш, вхід не відбудеться, а історія залишиться тут.",
+  "accountRetainedHistoryMessage": "На цьому пристрої є історія ігор попереднього акаунта. Завантаж її в акаунт, у який входиш, або видали. Якщо скасуєш, вхід не відбудеться, а історія залишиться тут.",
   "accountRetainedHistoryTitle": "Історія ігор на цьому пристрої",
   "accountRetainedHistoryUpload": "Завантажити",
   "accountSessionEndedLater": "Не зараз",

@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Nije moguće otvoriti web verziju.",
   "accountRetainedHistoryCancel": "Odustani od prijave",
   "accountRetainedHistoryDelete": "Izbriši povijest",
-  "accountRetainedHistoryMessage": "Na ovom uređaju je povijest igara izbrisanog računa. Prenesite je na račun s kojim se prijavljujete ili je izbrišite. Ako odustanete, ostajete odjavljeni, a povijest ostaje ovdje.",
+  "accountRetainedHistoryMessage": "Na ovom uređaju je povijest igara prethodnog računa. Prenesite je na račun s kojim se prijavljujete ili je izbrišite. Ako odustanete, ostajete odjavljeni, a povijest ostaje ovdje.",
   "accountRetainedHistoryTitle": "Povijest igara na ovom uređaju",
   "accountRetainedHistoryUpload": "Prenesi",
   "accountSessionEndedLater": "Ne sada",

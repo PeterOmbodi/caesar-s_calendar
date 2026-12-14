@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Webovú verziu sa nepodarilo otvoriť.",
   "accountRetainedHistoryCancel": "Zrušiť prihlásenie",
   "accountRetainedHistoryDelete": "Odstrániť históriu",
-  "accountRetainedHistoryMessage": "V tomto zariadení je história hier z odstráneného účtu. Nahrajte ju do účtu, do ktorého sa prihlasujete, alebo ju odstráňte. Ak zrušíte, zostanete odhlásení a história zostane tu.",
+  "accountRetainedHistoryMessage": "V tomto zariadení je história hier z predchádzajúceho účtu. Nahrajte ju do účtu, do ktorého sa prihlasujete, alebo ju odstráňte. Ak zrušíte, zostanete odhlásení a história zostane tu.",
   "accountRetainedHistoryTitle": "História hier v tomto zariadení",
   "accountRetainedHistoryUpload": "Nahrať",
   "accountSessionEndedLater": "Teraz nie",

@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Kunne ikke åbne webversionen.",
   "accountRetainedHistoryCancel": "Annuller login",
   "accountRetainedHistoryDelete": "Slet historik",
-  "accountRetainedHistoryMessage": "Denne enhed har spilhistorik fra en slettet konto. Upload den til kontoen, du logger ind med, eller slet den. Hvis du annullerer, forbliver du logget ud, og historikken bliver her.",
+  "accountRetainedHistoryMessage": "Denne enhed har spilhistorik fra en tidligere konto. Upload den til kontoen, du logger ind med, eller slet den. Hvis du annullerer, forbliver du logget ud, og historikken bliver her.",
   "accountRetainedHistoryTitle": "Spilhistorik på denne enhed",
   "accountRetainedHistoryUpload": "Upload",
   "accountSessionEndedLater": "Ikke nu",

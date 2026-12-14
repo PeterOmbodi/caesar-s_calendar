@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Nepavyko atidaryti žiniatinklio versijos.",
   "accountRetainedHistoryCancel": "Atšaukti prisijungimą",
   "accountRetainedHistoryDelete": "Ištrinti istoriją",
-  "accountRetainedHistoryMessage": "Šiame įrenginyje yra ištrintos paskyros žaidimų istorija. Įkelk ją į paskyrą, prie kurios jungiesi, arba ištrink. Jei atšauksi, liksi neprisijungęs, o istorija liks čia.",
+  "accountRetainedHistoryMessage": "Šiame įrenginyje yra ankstesnės paskyros žaidimų istorija. Įkelk ją į paskyrą, prie kurios jungiesi, arba ištrink. Jei atšauksi, liksi neprisijungęs, o istorija liks čia.",
   "accountRetainedHistoryTitle": "Žaidimų istorija šiame įrenginyje",
   "accountRetainedHistoryUpload": "Įkelti",
   "accountSessionEndedLater": "Ne dabar",

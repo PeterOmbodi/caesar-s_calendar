@@ -215,9 +215,11 @@ final class AccountDeletionFlow {
   final AccountDeletionMarker marker;
 
   /// [deleteLocalHistory] is recorded before any irreversible step, so a relaunch after a crash follows it.
-  Future<void> run({final bool deleteLocalHistory = false}) async {
+  /// [expectedUid] is the account the player confirmed the deletion for.
+  Future<void> run({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     final uid = steps.currentUid;
     if (uid == null) throw const AuthUnavailableFailure('No signed-in user to delete');
+    if (expectedUid != null && uid != expectedUid) throw const AccountDeletionWrongUserFailure();
 
     final revokesApple = steps.providerIds.contains(appleProviderId);
     if (revokesApple && !steps.canRevokeAppleAccess) throw const AccountDeletionUnsupportedFailure();
@@ -226,16 +228,21 @@ final class AccountDeletionFlow {
     if (confirmed.uid != uid) throw const AccountDeletionWrongUserFailure();
     final appleCode = revokesApple ? _requireAppleCode(confirmed) : null;
 
+    _ensureSameUser(uid, AccountDeletionStage.preparation);
     await _guard(
       AccountDeletionStage.preparation,
       () => marker.start(uid, deleteLocalHistory: deleteLocalHistory),
     );
+    // Another browser tab can sign in to another account meanwhile, so each irreversible step checks the account.
     // Security rules reject cleanup once the Auth user is deleted.
+    _ensureSameUser(uid, AccountDeletionStage.cloudCleanup);
     await _guard(AccountDeletionStage.cloudCleanup, () => steps.deleteCloudData(uid));
     if (appleCode != null) {
       final code = appleCode;
+      _ensureSameUser(uid, AccountDeletionStage.appleRevoke);
       await _guard(AccountDeletionStage.appleRevoke, () => steps.revokeAppleAccess(code));
     }
+    _ensureSameUser(uid, AccountDeletionStage.authDeletion);
     await _guard(AccountDeletionStage.authDeletion, steps.deleteAuthUser);
 
     // The account is already deleted, so these failures are only logged; the caller clears local data next.
@@ -249,6 +256,13 @@ final class AccountDeletionFlow {
     } catch (e) {
       debugPrint('Provider sign-out after account deletion failed: $e');
     }
+  }
+
+  /// Before [stage]. Once cloud data is deleted, the player is told that and asked to delete the account again.
+  void _ensureSameUser(final String uid, final AccountDeletionStage stage) {
+    if (steps.currentUid == uid) return;
+    if (stage.index <= AccountDeletionStage.cloudCleanup.index) throw const AccountDeletionWrongUserFailure();
+    throw AccountDeletionFailure(stage, cause: StateError('Another account was signed in during the deletion'));
   }
 
   static String _requireAppleCode(final AccountReauthentication confirmed) {

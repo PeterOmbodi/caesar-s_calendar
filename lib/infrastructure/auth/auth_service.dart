@@ -195,15 +195,19 @@ class AuthService {
   }
 
   /// Throws [AuthCanceledFailure] when the player cancels; see [AccountDeletionFlow].
-  Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false}) async {
+  Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     if (!isAvailable) {
       throw const AuthUnavailableFailure();
     }
     await AccountDeletionFlow(
-      steps: _FirebaseAccountDeletionSteps(this),
+      steps: _FirebaseAccountDeletionSteps(this, _auth.currentUser),
       marker: _deletionMarker,
-    ).run(deleteLocalHistory: deleteLocalHistory);
+    ).run(deleteLocalHistory: deleteLocalHistory, expectedUid: expectedUid);
   }
+
+  /// FlutterFire revokes Apple tokens only on Apple platforms.
+  bool get canRevokeAppleAccess =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
 
   /// Throws [FirebaseAuthException] `user-not-found` when the account was deleted.
   Future<void> reloadCurrentUser() async {
@@ -364,25 +368,25 @@ class AuthService {
   }
 }
 
+/// Works on the user signed in when the deletion started, never on whoever is signed in later.
 final class _FirebaseAccountDeletionSteps implements AccountDeletionSteps {
-  _FirebaseAccountDeletionSteps(this._service);
+  _FirebaseAccountDeletionSteps(this._service, this._startUser);
 
   final AuthService _service;
+  final User? _startUser;
 
-  User get _user => _service._auth.currentUser ?? (throw const AuthUnavailableFailure('No signed-in user to delete'));
+  User get _user => _startUser ?? (throw const AuthUnavailableFailure('No signed-in user to delete'));
 
   @override
   String? get currentUid => _service._auth.currentUser?.uid;
 
   @override
   Set<String> get providerIds => {
-    for (final profile in _service._auth.currentUser?.providerData ?? const <UserInfo>[]) profile.providerId,
+    for (final profile in _startUser?.providerData ?? const <UserInfo>[]) profile.providerId,
   };
 
-  /// FlutterFire revokes Apple tokens only on Apple platforms.
   @override
-  bool get canRevokeAppleAccess =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+  bool get canRevokeAppleAccess => _service.canRevokeAppleAccess;
 
   @override
   Future<AccountReauthentication> reauthenticate() => _service._reauthenticateForDeletion(_user);

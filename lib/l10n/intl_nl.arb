@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Kan de webversie niet openen.",
   "accountRetainedHistoryCancel": "Inloggen annuleren",
   "accountRetainedHistoryDelete": "Geschiedenis verwijderen",
-  "accountRetainedHistoryMessage": "Dit apparaat bewaart spelgeschiedenis van een verwijderd account. Upload die naar het account waarmee je inlogt of verwijder hem. Als je annuleert, blijf je uitgelogd en blijft de geschiedenis hier.",
+  "accountRetainedHistoryMessage": "Dit apparaat bevat spelgeschiedenis van een eerder account. Upload die naar het account waarmee je inlogt of verwijder hem. Als je annuleert, blijf je uitgelogd en blijft de geschiedenis hier.",
   "accountRetainedHistoryTitle": "Spelgeschiedenis op dit apparaat",
   "accountRetainedHistoryUpload": "Uploaden",
   "accountSessionEndedLater": "Niet nu",

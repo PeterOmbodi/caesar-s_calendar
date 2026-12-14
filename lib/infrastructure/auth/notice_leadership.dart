@@ -20,7 +20,6 @@ final class PlatformNoticeLeadership implements NoticeLeadership {
   Future<T> runExclusive<T>(final Future<T> Function() action) => _runner.runExclusive(action);
 }
 
-/// One app instance: actions simply run one after another.
 final class InProcessNoticeLeadership implements NoticeLeadership {
   Future<void> _tail = Future.value();
 

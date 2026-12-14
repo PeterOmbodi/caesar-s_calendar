@@ -22,7 +22,6 @@ final class SessionUnverified extends SessionCheck {
   const SessionUnverified();
 }
 
-/// Firebase reported the user as gone.
 final class SessionAccountDeleted extends SessionCheck {
   const SessionAccountDeleted(this.uid);
 
@@ -75,7 +74,6 @@ class AccountSessionMonitor {
     });
   }
 
-  /// For a session that disappeared without a local sign-out.
   Future<SessionCheck> explainLostSession(final String uid) async => _report(SessionEnded(uid));
 
   void forget() {

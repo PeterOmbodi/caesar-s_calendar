@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Web версията не можа да бъде отворена.",
   "accountRetainedHistoryCancel": "Откажи входа",
   "accountRetainedHistoryDelete": "Изтрий историята",
-  "accountRetainedHistoryMessage": "На това устройство има история на игрите от изтрит акаунт. Качете я в акаунта, с който влизате, или я изтрийте. Ако откажете, няма да влезете, а историята остава тук.",
+  "accountRetainedHistoryMessage": "На това устройство има история на игрите от предишен акаунт. Качете я в акаунта, с който влизате, или я изтрийте. Ако откажете, няма да влезете, а историята остава тук.",
   "accountRetainedHistoryTitle": "История на игрите на това устройство",
   "accountRetainedHistoryUpload": "Качи",
   "accountSessionEndedLater": "Не сега",

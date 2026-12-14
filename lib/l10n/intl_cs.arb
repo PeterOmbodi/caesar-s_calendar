@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Webovou verzi se nepodařilo otevřít.",
   "accountRetainedHistoryCancel": "Zrušit přihlášení",
   "accountRetainedHistoryDelete": "Smazat historii",
-  "accountRetainedHistoryMessage": "Na tomto zařízení je historie her ze smazaného účtu. Nahrajte ji do účtu, ke kterému se přihlašujete, nebo ji smažte. Když zrušíte, zůstanete odhlášeni a historie zůstane tady.",
+  "accountRetainedHistoryMessage": "Na tomto zařízení je historie her z předchozího účtu. Nahrajte ji do účtu, ke kterému se přihlašujete, nebo ji smažte. Když zrušíte, zůstanete odhlášeni a historie zůstane tady.",
   "accountRetainedHistoryTitle": "Historie her na tomto zařízení",
   "accountRetainedHistoryUpload": "Nahrát",
   "accountSessionEndedLater": "Teď ne",

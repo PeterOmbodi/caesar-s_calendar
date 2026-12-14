@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Impossible d'ouvrir la version web.",
   "accountRetainedHistoryCancel": "Annuler la connexion",
   "accountRetainedHistoryDelete": "Supprimer l'historique",
-  "accountRetainedHistoryMessage": "Cet appareil conserve l'historique de parties d'un compte supprimé. Envoyez-le vers le compte avec lequel vous vous connectez ou supprimez-le. Si vous annulez, vous restez déconnecté et l'historique reste ici.",
+  "accountRetainedHistoryMessage": "Cet appareil contient l'historique de parties d'un compte précédent. Envoyez-le vers le compte avec lequel vous vous connectez ou supprimez-le. Si vous annulez, vous restez déconnecté et l'historique reste ici.",
   "accountRetainedHistoryTitle": "Historique de parties sur cet appareil",
   "accountRetainedHistoryUpload": "Envoyer",
   "accountSessionEndedLater": "Plus tard",

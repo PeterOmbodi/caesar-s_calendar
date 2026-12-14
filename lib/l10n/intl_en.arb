@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Could not open the web version.",
   "accountRetainedHistoryCancel": "Cancel sign-in",
   "accountRetainedHistoryDelete": "Delete history",
-  "accountRetainedHistoryMessage": "This device keeps game history from a deleted account. Upload it to the account you are signing in with or delete it. If you cancel, you stay signed out and the history stays here.",
+  "accountRetainedHistoryMessage": "This device has game history from a previous account. Upload it to the account you are signing in with or delete it. If you cancel, you stay signed out and the history stays here.",
   "accountRetainedHistoryTitle": "Game history on this device",
   "accountRetainedHistoryUpload": "Upload",
   "accountSessionEndedLater": "Not now",

@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "No se pudo abrir la versión web.",
   "accountRetainedHistoryCancel": "Cancelar inicio de sesión",
   "accountRetainedHistoryDelete": "Eliminar historial",
-  "accountRetainedHistoryMessage": "Este dispositivo guarda el historial de partidas de una cuenta eliminada. Súbelo a la cuenta con la que inicias sesión o elimínalo. Si cancelas, no se iniciará la sesión y el historial se quedará aquí.",
+  "accountRetainedHistoryMessage": "Este dispositivo tiene el historial de partidas de una cuenta anterior. Súbelo a la cuenta con la que inicias sesión o elimínalo. Si cancelas, no se iniciará la sesión y el historial se quedará aquí.",
   "accountRetainedHistoryTitle": "Historial de partidas en este dispositivo",
   "accountRetainedHistoryUpload": "Subir",
   "accountSessionEndedLater": "Ahora no",

@@ -223,6 +223,19 @@ void main() {
       await authCubit.close();
     });
 
+    test('a dialog confirmed for an account that was replaced meanwhile deletes nothing', () async {
+      final authCubit = await signedIn();
+
+      await authCubit.deleteAccount(expectedUid: 'u0');
+
+      expect(authCubit.state.failure, isA<AccountDeletionWrongUserFailure>());
+      expect(authCubit.state.isLoading, isFalse);
+      expect(authCubit.state.user?.uid, 'u1');
+      expect(auth.pending, isNull);
+      expect(history.clearCount, 0);
+      await authCubit.close();
+    });
+
     test('the deletion does not count as a lost session', () async {
       final authCubit = await signedIn();
 
@@ -425,6 +438,26 @@ void main() {
       expect(runner.exclusiveSyncs, 1);
       await authCubit.close();
     });
+
+    for (final (name, answer) in [
+      ('uploading', (final AuthCubit c) => c.uploadRetainedHistory()),
+      ('deleting', (final AuthCubit c) => c.discardRetainedHistory()),
+    ]) {
+      test('$name after another account signed in meanwhile changes nothing and ends the loading', () async {
+        final authCubit = await signedOutWithKeptHistory();
+        await authCubit.signInWithGoogle();
+        auth.user = _User('u3');
+
+        await answer(authCubit);
+
+        expect(authCubit.state.isLoading, isFalse);
+        expect(history.clearCount, 0);
+        expect(history.uploadMarks, 0);
+        expect(store.values[_retained], 'u0');
+        expect(runner.paused, isFalse);
+        await authCubit.close();
+      });
+    }
 
     test('canceling signs out and keeps it', () async {
       final authCubit = await signedOutWithKeptHistory();
@@ -801,9 +834,10 @@ class _Auth implements AuthService {
 
   /// As in [AccountDeletionFlow], failures after reauthentication leave the marker set with the choice.
   @override
-  Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false}) async {
-    deleteCount++;
+  Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     final uid = user!.uid;
+    if (expectedUid != null && expectedUid != uid) throw const AccountDeletionWrongUserFailure();
+    deleteCount++;
     if (duringDelete case final hook?) await hook();
     if (deleteErrors.isNotEmpty) {
       final error = deleteErrors.removeAt(0);

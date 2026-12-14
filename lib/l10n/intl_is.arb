@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Ekki tókst að opna vefútgáfuna.",
   "accountRetainedHistoryCancel": "Hætta við innskráningu",
   "accountRetainedHistoryDelete": "Eyða sögu",
-  "accountRetainedHistoryMessage": "Á þessu tæki er leikjasaga eyddum reikningi. Hladdu henni upp á reikninginn sem þú skráir þig inn með eða eyddu henni. Ef þú hættir við verður þú áfram útskráð(ur) og sagan helst hér.",
+  "accountRetainedHistoryMessage": "Á þessu tæki er leikjasaga fyrri reiknings. Hladdu henni upp á reikninginn sem þú skráir þig inn með eða eyddu henni. Ef þú hættir við verður þú áfram útskráð(ur) og sagan helst hér.",
   "accountRetainedHistoryTitle": "Leikjasaga á þessu tæki",
   "accountRetainedHistoryUpload": "Hlaða upp",
   "accountSessionEndedLater": "Ekki núna",

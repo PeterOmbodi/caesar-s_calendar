@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Nuk u arrit të hapej versioni web.",
   "accountRetainedHistoryCancel": "Anulo identifikimin",
   "accountRetainedHistoryDelete": "Fshi historikun",
-  "accountRetainedHistoryMessage": "Kjo pajisje ruan historikun e lojërave të një llogarie të fshirë. Ngarkoje në llogarinë me të cilën po identifikohesh ose fshije. Nëse anulon, mbetesh i çidentifikuar dhe historiku mbetet këtu.",
+  "accountRetainedHistoryMessage": "Kjo pajisje ka historikun e lojërave të një llogarie të mëparshme. Ngarkoje në llogarinë me të cilën po identifikohesh ose fshije. Nëse anulon, mbetesh i çidentifikuar dhe historiku mbetet këtu.",
   "accountRetainedHistoryTitle": "Historiku i lojërave në këtë pajisje",
   "accountRetainedHistoryUpload": "Ngarko",
   "accountSessionEndedLater": "Jo tani",

@@ -180,7 +180,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// The player agreed to add the kept history to the signed-in account.
   Future<void> uploadRetainedHistory() async {
     final request = state.pendingRetainedHistory;
     if (request == null) return;
@@ -201,7 +200,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// The player chose to delete the kept history and continue with the signed-in account.
   Future<void> discardRetainedHistory() async {
     final request = state.pendingRetainedHistory;
     if (request == null) return;
@@ -214,12 +212,12 @@ class AuthCubit extends Cubit<AuthState> {
         await _releaseRetainedHistory();
         await _completeSignedInUserTransition(request.uid);
       });
+      emit(state.copyWith(isLoading: false));
     } catch (e) {
       emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
     }
   }
 
-  /// Signing in is canceled; the kept history stays on this device.
   Future<void> cancelRetainedHistory() async {
     emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
     try {
@@ -230,8 +228,10 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  bool get canRevokeAppleAccess => _auth.canRevokeAppleAccess;
+
   /// Cloud data is always deleted; the history on this device only when [deleteLocalHistory] is set.
-  Future<void> deleteAccount({final bool deleteLocalHistory = false}) async {
+  Future<void> deleteAccount({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     emit(state.copyWith(isLoading: true, failure: null));
     try {
       await _runWithSyncPaused(() async {
@@ -239,7 +239,7 @@ class AuthCubit extends Cubit<AuthState> {
         if (uid == null) throw const AuthUnavailableFailure('No signed-in user to delete');
         _expectedSignOutUid = uid;
         try {
-          await _auth.deleteCurrentAccount(deleteLocalHistory: deleteLocalHistory);
+          await _auth.deleteCurrentAccount(deleteLocalHistory: deleteLocalHistory, expectedUid: expectedUid);
         } catch (_) {
           _expectedSignOutUid = null;
           rethrow;

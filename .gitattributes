@@ -1,0 +1,2 @@
+# Policy patches keep the trailing spaces of the HTML they apply to.
+*.patch -whitespace

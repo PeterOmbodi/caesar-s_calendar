@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Kunne ikke åpne webversjonen.",
   "accountRetainedHistoryCancel": "Avbryt innlogging",
   "accountRetainedHistoryDelete": "Slett historikk",
-  "accountRetainedHistoryMessage": "Denne enheten har spillhistorikk fra en slettet konto. Last den opp til kontoen du logger inn med, eller slett den. Hvis du avbryter, forblir du logget ut og historikken blir her.",
+  "accountRetainedHistoryMessage": "Denne enheten har spillhistorikk fra en tidligere konto. Last den opp til kontoen du logger inn med, eller slett den. Hvis du avbryter, forblir du logget ut og historikken blir her.",
   "accountRetainedHistoryTitle": "Spillhistorikk på denne enheten",
   "accountRetainedHistoryUpload": "Last opp",
   "accountSessionEndedLater": "Ikke nå",

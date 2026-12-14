@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "A webes verziót nem sikerült megnyitni.",
   "accountRetainedHistoryCancel": "Bejelentkezés megszakítása",
   "accountRetainedHistoryDelete": "Előzmények törlése",
-  "accountRetainedHistoryMessage": "Ezen az eszközön egy törölt fiók játékelőzményei vannak. Töltsd fel őket abba a fiókba, amellyel bejelentkezel, vagy töröld őket. Ha megszakítod, kijelentkezve maradsz, és az előzmények itt maradnak.",
+  "accountRetainedHistoryMessage": "Ezen az eszközön egy korábbi fiók játékelőzményei vannak. Töltsd fel őket abba a fiókba, amellyel bejelentkezel, vagy töröld őket. Ha megszakítod, kijelentkezve maradsz, és az előzmények itt maradnak.",
   "accountRetainedHistoryTitle": "Játékelőzmények ezen az eszközön",
   "accountRetainedHistoryUpload": "Feltöltés",
   "accountSessionEndedLater": "Most nem",

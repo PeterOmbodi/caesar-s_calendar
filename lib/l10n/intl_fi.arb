@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Web-versiota ei voitu avata.",
   "accountRetainedHistoryCancel": "Peruuta kirjautuminen",
   "accountRetainedHistoryDelete": "Poista historia",
-  "accountRetainedHistoryMessage": "Tällä laitteella on poistetun tilin pelihistoria. Lataa se tilille, jolla kirjaudut, tai poista se. Jos peruutat, et kirjaudu sisään ja historia jää tänne.",
+  "accountRetainedHistoryMessage": "Tällä laitteella on aiemman tilin pelihistoria. Lataa se tilille, jolla kirjaudut, tai poista se. Jos peruutat, et kirjaudu sisään ja historia jää tänne.",
   "accountRetainedHistoryTitle": "Pelihistoria tällä laitteella",
   "accountRetainedHistoryUpload": "Lataa",
   "accountSessionEndedLater": "Ei nyt",

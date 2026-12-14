@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Versiunea web nu a putut fi deschisă.",
   "accountRetainedHistoryCancel": "Anulează conectarea",
   "accountRetainedHistoryDelete": "Șterge istoricul",
-  "accountRetainedHistoryMessage": "Acest dispozitiv păstrează istoricul jocurilor unui cont șters. Încarcă-l în contul cu care te conectezi sau șterge-l. Dacă anulezi, rămâi deconectat, iar istoricul rămâne aici.",
+  "accountRetainedHistoryMessage": "Acest dispozitiv are istoricul jocurilor unui cont anterior. Încarcă-l în contul cu care te conectezi sau șterge-l. Dacă anulezi, rămâi deconectat, iar istoricul rămâne aici.",
   "accountRetainedHistoryTitle": "Istoricul jocurilor pe acest dispozitiv",
   "accountRetainedHistoryUpload": "Încarcă",
   "accountSessionEndedLater": "Nu acum",

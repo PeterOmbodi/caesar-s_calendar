@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Die Web-Version konnte nicht geöffnet werden.",
   "accountRetainedHistoryCancel": "Anmeldung abbrechen",
   "accountRetainedHistoryDelete": "Verlauf löschen",
-  "accountRetainedHistoryMessage": "Auf diesem Gerät ist der Spielverlauf eines gelöschten Kontos. Lade ihn in das Konto hoch, mit dem du dich anmeldest, oder lösche ihn. Wenn du abbrichst, bleibst du abgemeldet und der Verlauf bleibt hier.",
+  "accountRetainedHistoryMessage": "Auf diesem Gerät ist der Spielverlauf eines früheren Kontos. Lade ihn in das Konto hoch, mit dem du dich anmeldest, oder lösche ihn. Wenn du abbrichst, bleibst du abgemeldet und der Verlauf bleibt hier.",
   "accountRetainedHistoryTitle": "Spielverlauf auf diesem Gerät",
   "accountRetainedHistoryUpload": "Hochladen",
   "accountSessionEndedLater": "Nicht jetzt",

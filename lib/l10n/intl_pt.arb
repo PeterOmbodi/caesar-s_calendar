@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Não foi possível abrir a versão web.",
   "accountRetainedHistoryCancel": "Cancelar login",
   "accountRetainedHistoryDelete": "Excluir histórico",
-  "accountRetainedHistoryMessage": "Este dispositivo guarda o histórico de partidas de uma conta excluída. Envie-o para a conta com que você está entrando ou exclua-o. Se cancelar, você continua desconectado e o histórico fica aqui.",
+  "accountRetainedHistoryMessage": "Este dispositivo tem o histórico de partidas de uma conta anterior. Envie-o para a conta com que você está entrando ou exclua-o. Se cancelar, você continua desconectado e o histórico fica aqui.",
   "accountRetainedHistoryTitle": "Histórico de partidas neste dispositivo",
   "accountRetainedHistoryUpload": "Enviar",
   "accountSessionEndedLater": "Agora não",

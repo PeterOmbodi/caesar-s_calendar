@@ -153,6 +153,43 @@ void main() {
     });
   });
 
+  group('another account signed in meanwhile', () {
+    setUp(() => steps.providers = {appleProviderId});
+
+    test('a deletion confirmed for another account does not start', () async {
+      await expectLater(flow().run(expectedUid: 'u0'), throwsA(isA<AccountDeletionWrongUserFailure>()));
+
+      expect(steps.calls, isEmpty);
+      expect(marker.progress, isNull);
+    });
+
+    test('during the cloud cleanup, nothing irreversible follows for either account', () async {
+      steps.onCloudCleanup = () => steps.uid = 'u2';
+
+      await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.appleRevoke)));
+
+      expect(steps.calls, ['reauthenticate', 'deleteCloudData:u1']);
+      expect(marker.progress?.authDeleted, isFalse, reason: 'the first account still exists');
+    });
+
+    test('during the Apple revoke, the Auth user is not deleted', () async {
+      steps.onRevoke = () => steps.uid = 'u2';
+
+      await expectLater(flow().run(), throwsA(_stage(AccountDeletionStage.authDeletion)));
+
+      expect(steps.calls, isNot(contains('deleteAuthUser')));
+    });
+
+    test('before the cloud cleanup, no data is deleted', () async {
+      steps.onReauthenticate = () => steps.uid = 'u2';
+
+      await expectLater(flow().run(), throwsA(isA<AccountDeletionWrongUserFailure>()));
+
+      expect(steps.calls, ['reauthenticate']);
+      expect(marker.progress, isNull);
+    });
+  });
+
   group('history choice', () {
     test('is recorded before cloud data is deleted and kept with the Auth-deleted stage', () async {
       steps.cloudErrors = 1;
@@ -330,6 +367,9 @@ class _Steps implements AccountDeletionSteps {
   Object? signOutError;
   int _reauthCount = 0;
   final calls = <String>[];
+  void Function()? onReauthenticate;
+  void Function()? onCloudCleanup;
+  void Function()? onRevoke;
 
   @override
   String? get currentUid => uid;
@@ -344,6 +384,7 @@ class _Steps implements AccountDeletionSteps {
   Future<AccountReauthentication> reauthenticate() async {
     calls.add('reauthenticate');
     if (reauthError case final error?) throw error;
+    onReauthenticate?.call();
     final index = _reauthCount++;
     final codes = appleCodes;
     final code = codes != null ? codes[index] : 'code-${index + 1}';
@@ -353,6 +394,7 @@ class _Steps implements AccountDeletionSteps {
   @override
   Future<void> deleteCloudData(final String uid) async {
     calls.add('deleteCloudData:$uid');
+    onCloudCleanup?.call();
     if (cloudErrors > 0) {
       cloudErrors--;
       throw StateError('offline');
@@ -362,6 +404,7 @@ class _Steps implements AccountDeletionSteps {
   @override
   Future<void> revokeAppleAccess(final String authorizationCode) async {
     calls.add('revoke:$authorizationCode');
+    onRevoke?.call();
     if (revokeErrors > 0) {
       revokeErrors--;
       throw StateError('invalid_grant');

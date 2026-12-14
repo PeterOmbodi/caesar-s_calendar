@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Veebiversiooni ei saanud avada.",
   "accountRetainedHistoryCancel": "Tühista sisselogimine",
   "accountRetainedHistoryDelete": "Kustuta ajalugu",
-  "accountRetainedHistoryMessage": "Selles seadmes on kustutatud konto mängude ajalugu. Laadi see üles kontole, millega sisse logid, või kustuta see. Kui tühistad, jääd välja logituks ja ajalugu jääb siia.",
+  "accountRetainedHistoryMessage": "Selles seadmes on varasema konto mängude ajalugu. Laadi see üles kontole, millega sisse logid, või kustuta see. Kui tühistad, jääd välja logituks ja ajalugu jääb siia.",
   "accountRetainedHistoryTitle": "Mängude ajalugu selles seadmes",
   "accountRetainedHistoryUpload": "Laadi üles",
   "accountSessionEndedLater": "Mitte praegu",

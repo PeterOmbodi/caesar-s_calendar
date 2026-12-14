@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Impossibile aprire la versione web.",
   "accountRetainedHistoryCancel": "Annulla accesso",
   "accountRetainedHistoryDelete": "Elimina cronologia",
-  "accountRetainedHistoryMessage": "Su questo dispositivo c'è la cronologia di gioco di un account eliminato. Caricala nell'account con cui accedi oppure eliminala. Se annulli, resti disconnesso e la cronologia rimane qui.",
+  "accountRetainedHistoryMessage": "Su questo dispositivo c'è la cronologia di gioco di un account precedente. Caricala nell'account con cui accedi oppure eliminala. Se annulli, resti disconnesso e la cronologia rimane qui.",
   "accountRetainedHistoryTitle": "Cronologia di gioco su questo dispositivo",
   "accountRetainedHistoryUpload": "Carica",
   "accountSessionEndedLater": "Non ora",

@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Kunde inte öppna webbversionen.",
   "accountRetainedHistoryCancel": "Avbryt inloggning",
   "accountRetainedHistoryDelete": "Ta bort historik",
-  "accountRetainedHistoryMessage": "Den här enheten har spelhistorik från ett borttaget konto. Ladda upp den till kontot du loggar in med eller ta bort den. Om du avbryter förblir du utloggad och historiken stannar här.",
+  "accountRetainedHistoryMessage": "Den här enheten har spelhistorik från ett tidigare konto. Ladda upp den till kontot du loggar in med eller ta bort den. Om du avbryter förblir du utloggad och historiken stannar här.",
   "accountRetainedHistoryTitle": "Spelhistorik på den här enheten",
   "accountRetainedHistoryUpload": "Ladda upp",
   "accountSessionEndedLater": "Inte nu",

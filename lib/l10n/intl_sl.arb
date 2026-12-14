@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Spletne različice ni bilo mogoče odpreti.",
   "accountRetainedHistoryCancel": "Prekliči prijavo",
   "accountRetainedHistoryDelete": "Izbriši zgodovino",
-  "accountRetainedHistoryMessage": "Na tej napravi je zgodovina iger izbrisanega računa. Naložite jo v račun, s katerim se prijavljate, ali jo izbrišite. Če prekličete, ostanete odjavljeni, zgodovina pa ostane tukaj.",
+  "accountRetainedHistoryMessage": "Na tej napravi je zgodovina iger prejšnjega računa. Naložite jo v račun, s katerim se prijavljate, ali jo izbrišite. Če prekličete, ostanete odjavljeni, zgodovina pa ostane tukaj.",
   "accountRetainedHistoryTitle": "Zgodovina iger na tej napravi",
   "accountRetainedHistoryUpload": "Naloži",
   "accountSessionEndedLater": "Ne zdaj",

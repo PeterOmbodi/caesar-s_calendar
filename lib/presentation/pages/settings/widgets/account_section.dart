@@ -79,8 +79,9 @@ class _AccountSectionState extends State<AccountSection> {
 
   Future<void> _showDeleteAccountDialog() async {
     final cubit = context.read<AuthCubit>();
+    final uid = widget.auth.user?.uid;
     final provider = _providerLabel(widget.auth.user);
-    if (provider == 'Apple' && !_canRevokeAppleAccess) {
+    if (provider == 'Apple' && !cubit.canRevokeAppleAccess) {
       await DeleteAccountDialog.showAppleUnsupported(context);
       return;
     }
@@ -95,7 +96,7 @@ class _AccountSectionState extends State<AccountSection> {
           : S.current.accountDeleteContinueToProvider(provider),
     );
     if (!mounted || deleteLocalHistory == null) return;
-    await cubit.deleteAccount(deleteLocalHistory: deleteLocalHistory);
+    await cubit.deleteAccount(deleteLocalHistory: deleteLocalHistory, expectedUid: uid);
   }
 
   @override
@@ -135,10 +136,6 @@ class _AccountSectionState extends State<AccountSection> {
     );
   }
 }
-
-/// As in the deletion flow: Apple access can be revoked only in the Apple apps.
-bool get _canRevokeAppleAccess =>
-    !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
 
 /// Apple first, as in the deletion flow: its token must be revoked.
 String? _providerLabel(final User? user) {

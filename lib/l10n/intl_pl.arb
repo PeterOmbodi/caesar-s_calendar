@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Nie udało się otworzyć wersji webowej.",
   "accountRetainedHistoryCancel": "Anuluj logowanie",
   "accountRetainedHistoryDelete": "Usuń historię",
-  "accountRetainedHistoryMessage": "To urządzenie przechowuje historię gier z usuniętego konta. Prześlij ją na konto, na które się logujesz, albo ją usuń. Po anulowaniu pozostaniesz wylogowany, a historia zostanie tutaj.",
+  "accountRetainedHistoryMessage": "To urządzenie przechowuje historię gier z poprzedniego konta. Prześlij ją na konto, na które się logujesz, albo ją usuń. Po anulowaniu pozostaniesz wylogowany, a historia zostanie tutaj.",
   "accountRetainedHistoryTitle": "Historia gier na tym urządzeniu",
   "accountRetainedHistoryUpload": "Prześlij",
   "accountSessionEndedLater": "Nie teraz",

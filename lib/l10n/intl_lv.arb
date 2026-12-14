@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Neizdevās atvērt tīmekļa versiju.",
   "accountRetainedHistoryCancel": "Atcelt pierakstīšanos",
   "accountRetainedHistoryDelete": "Dzēst vēsturi",
-  "accountRetainedHistoryMessage": "Šajā ierīcē ir dzēsta konta spēļu vēsture. Augšupielādē to kontā, ar kuru pieraksties, vai dzēs to. Ja atcelsi, paliksi izrakstīts un vēsture paliks šeit.",
+  "accountRetainedHistoryMessage": "Šajā ierīcē ir iepriekšējā konta spēļu vēsture. Augšupielādē to kontā, ar kuru pieraksties, vai dzēs to. Ja atcelsi, paliksi izrakstīts un vēsture paliks šeit.",
   "accountRetainedHistoryTitle": "Spēļu vēsture šajā ierīcē",
   "accountRetainedHistoryUpload": "Augšupielādēt",
   "accountSessionEndedLater": "Ne tagad",

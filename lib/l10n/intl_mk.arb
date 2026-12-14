@@ -44,7 +44,7 @@
   "accountOpenWebVersionError": "Не може да се отвори web верзијата.",
   "accountRetainedHistoryCancel": "Откажи најава",
   "accountRetainedHistoryDelete": "Избриши историја",
-  "accountRetainedHistoryMessage": "На овој уред има историја на игри од избришана сметка. Прикачете ја на сметката со која се најавувате или избришете ја. Ако откажете, ќе останете одјавени, а историјата останува тука.",
+  "accountRetainedHistoryMessage": "На овој уред има историја на игри од претходна сметка. Прикачете ја на сметката со која се најавувате или избришете ја. Ако откажете, ќе останете одјавени, а историјата останува тука.",
   "accountRetainedHistoryTitle": "Историја на игрите на овој уред",
   "accountRetainedHistoryUpload": "Прикачи",
   "accountSessionEndedLater": "Не сега",
