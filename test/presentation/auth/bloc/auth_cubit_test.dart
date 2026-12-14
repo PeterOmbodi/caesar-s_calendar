@@ -948,13 +948,15 @@ void main() {
       await authCubit.close();
     });
 
-    test('a switch while deleting the kept history leaves the question to the new account', () async {
+    test('a switch while deleting the kept history finishes the deletion and leaves the new account bound', () async {
       final authCubit = await askedAboutKeptHistory();
+      final clearsBefore = history.clearCount;
       history.onClear = () => otherTabSignsIn('u3');
 
       await authCubit.discardRetainedHistory();
 
-      expect(store.values[_retained], 'u0');
+      expect(history.clearCount, clearsBefore + 1);
+      expect(store.values[_retained], isNull);
       expect(store.values[_bound], 'u3');
       expect(runner.exclusiveSyncs, 0);
       expect(authCubit.state.isLoading, isFalse);

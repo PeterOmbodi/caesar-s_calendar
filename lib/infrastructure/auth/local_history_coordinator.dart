@@ -58,11 +58,12 @@ class LocalHistoryCoordinator {
       if (!stillSignedIn()) return false;
       await detachFrom(bound);
     }
-    if (await _profile.retainedFrom() == null) return false;
+    final kept = await _profile.retainedFrom();
+    if (kept == null) return false;
     final hasSessions = await _history.hasAnyLocalSessions();
     if (!stillSignedIn()) return false;
     if (!hasSessions) {
-      await _release();
+      await _release(kept);
       return false;
     }
     return true;
@@ -71,22 +72,26 @@ class LocalHistoryCoordinator {
   /// False, with the history still kept, when [uid] was signed out meanwhile, e.g. by a sign-in in another tab.
   /// The rows stay queued for upload, which is harmless: sync stays off until the history is bound again.
   Future<bool> uploadKeptTo(final String uid, {required final bool Function() stillSignedIn}) async {
+    final kept = await _profile.retainedFrom();
+    if (kept == null) return false;
     await _history.markAllLocalDataForUpload();
     await _sync.clearAllSyncCheckpoints();
     if (!stillSignedIn()) return false;
     // Bound before released: until released, sync stays off and the question returns after a crash.
     await _profile.bind(uid);
-    await _release();
+    await _release(kept);
     return true;
   }
 
-  /// False, with the history still kept, when the player signed out meanwhile: another tab may still upload it.
+  /// False, with the history still kept, when the player signed out before the clearing: another tab may still
+  /// upload it. A started clearing is finished for the kept history, so no marker outlives deleted rows; false then
+  /// only tells the caller not to continue a sign-in that is no longer current.
   Future<bool> discardKept({required final bool Function() stillSignedIn}) async {
-    if (!stillSignedIn()) return false;
+    final kept = await _profile.retainedFrom();
+    if (kept == null || !stillSignedIn()) return false;
     await _clear();
-    if (!stillSignedIn()) return false;
-    await _release();
-    return true;
+    await _release(kept);
+    return stillSignedIn();
   }
 
   /// Applying twice is harmless, so another tab or launch may finish what a closed one started.
@@ -124,9 +129,9 @@ class LocalHistoryCoordinator {
     _useCase.resetSession();
   }
 
-  Future<void> _release() async {
-    final from = await _profile.retainedFrom();
-    await _profile.clearRetained();
-    if (from != null) await _notices.close(from);
+  /// Only the marker of [kept]: another tab may have kept another history meanwhile.
+  Future<void> _release(final String kept) async {
+    if (await _profile.retainedFrom() == kept) await _profile.clearRetained();
+    await _notices.close(kept);
   }
 }
