@@ -1,0 +1,124 @@
+import 'dart:async';
+
+import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:injectable/injectable.dart';
+
+sealed class SessionCheck {
+  const SessionCheck();
+}
+
+final class SessionValid extends SessionCheck {
+  const SessionValid();
+}
+
+final class SessionAbsent extends SessionCheck {
+  const SessionAbsent();
+}
+
+final class SessionUnverified extends SessionCheck {
+  const SessionUnverified();
+}
+
+final class SessionAccountDeleted extends SessionCheck {
+  const SessionAccountDeleted(this.uid);
+
+  final String uid;
+}
+
+/// The session ended without proof of deletion: disabled account, expired or revoked token, a session the SDK
+/// dropped on its own, or a sign-out elsewhere. The account may still exist, so its history stays.
+final class SessionEnded extends SessionCheck {
+  const SessionEnded(this.uid);
+
+  final String uid;
+}
+
+/// Only Firebase's user-not-found counts as deletion. A missing `users` document, a null user, permission-denied, an
+/// expired token, a disabled account, a sign-out, a network error or the deletion record do not: the record is
+/// written when a deletion starts, which may still fail and leave the account in place.
+@lazySingleton
+class AccountSessionMonitor {
+  AccountSessionMonitor(this._auth) : _freshFor = const Duration(minutes: 1), _timeout = const Duration(seconds: 15);
+
+  @visibleForTesting
+  AccountSessionMonitor.withTimings(this._auth, {required this._freshFor, required this._timeout});
+
+  final AuthService _auth;
+  final Duration _freshFor;
+  final Duration _timeout;
+  final _endings = StreamController<SessionCheck>.broadcast();
+  final _inFlight = <String, Future<SessionCheck>>{};
+  String? _validUid;
+  DateTime? _validAt;
+
+  Stream<SessionCheck> get endings => _endings.stream;
+
+  /// Concurrent calls for one UID share one check. [expectedUid] is the account the caller works for: if the SDK
+  /// already dropped it, the check explains why.
+  Future<SessionCheck> verify({final String? expectedUid, final bool force = false}) {
+    final uid = _auth.currentUser?.uid ?? expectedUid;
+    if (uid == null) return Future.value(const SessionAbsent());
+    if (expectedUid != null && uid != expectedUid) return Future.value(const SessionAbsent());
+    if (!force && _validUid == uid && _auth.currentUser?.uid == uid) {
+      final at = _validAt;
+      if (at != null && DateTime.now().difference(at) < _freshFor) return Future.value(const SessionValid());
+    }
+    return _inFlight[uid] ??= _check(uid).whenComplete(() {
+      _inFlight.remove(uid);
+    });
+  }
+
+  Future<SessionCheck> explainLostSession(final String uid) async => _report(SessionEnded(uid));
+
+  void forget() {
+    _validUid = null;
+    _validAt = null;
+  }
+
+  Future<SessionCheck> _check(final String uid) async {
+    if (_auth.currentUser?.uid != uid) return _report(SessionEnded(uid));
+    try {
+      await _auth.reloadCurrentUser().timeout(_timeout);
+    } on FirebaseAuthException catch (e) {
+      return _report(_fromAuthError(uid, e));
+    } catch (e) {
+      debugPrint('Session check failed: $e');
+      return const SessionUnverified();
+    }
+    // The SDK may drop the user while reloading, or another account may be signed in meanwhile.
+    final current = _auth.currentUser?.uid;
+    if (current == null) return _report(SessionEnded(uid));
+    if (current != uid) return const SessionAbsent();
+    _validUid = uid;
+    _validAt = DateTime.now();
+    return const SessionValid();
+  }
+
+  SessionCheck _fromAuthError(final String uid, final FirebaseAuthException e) {
+    switch (_code(e)) {
+      case 'user-not-found':
+        return SessionAccountDeleted(uid);
+      case 'user-disabled' || 'user-token-expired' || 'invalid-user-token':
+        return SessionEnded(uid);
+      default:
+        debugPrint('Session check failed: ${e.code}');
+        return const SessionUnverified();
+    }
+  }
+
+  SessionCheck _report(final SessionCheck check) {
+    if (check is SessionAccountDeleted || check is SessionEnded) {
+      forget();
+      _endings.add(check);
+    }
+    return check;
+  }
+
+  static String _code(final FirebaseAuthException e) =>
+      e.code.startsWith('auth/') ? e.code.substring('auth/'.length) : e.code;
+
+  @disposeMethod
+  Future<void> dispose() => _endings.close();
+}

@@ -69,6 +69,9 @@ class _FakePuzzleHistoryRepository implements PuzzleHistoryRepository {
   Future<void> clearLocalData() async {}
 
   @override
+  Future<void> markAllLocalDataForUpload() async {}
+
+  @override
   Future<String> createSession(final PuzzleSessionData session) async => 'session-id';
 
   @override

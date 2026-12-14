@@ -54,4 +54,6 @@ abstract class PuzzleHistoryRepository {
   Future<String?> getConfigJson(final String configId);
 
   Future<void> clearLocalData();
+
+  Future<void> markAllLocalDataForUpload();
 }

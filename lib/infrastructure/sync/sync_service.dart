@@ -81,6 +81,7 @@ class SyncService {
 
     final col = _firestore.collection(FirestorePaths.userConfigs(uid));
     for (final row in rows) {
+      _ensureStillSignedIn(uid);
       final doc = col.doc(row.id);
       await doc.set(
         {
@@ -111,6 +112,7 @@ class SyncService {
 
     final col = _firestore.collection(FirestorePaths.userSessions(uid));
     for (final row in rows) {
+      _ensureStillSignedIn(uid);
       final doc = col.doc(row.id);
       await doc.set(
         {
@@ -151,6 +153,7 @@ class SyncService {
 
     final col = _firestore.collection(FirestorePaths.userSolvedSolutions(uid));
     for (final row in rows) {
+      _ensureStillSignedIn(uid);
       final docId = _solvedDocId(
         puzzleDate: row.puzzleDate,
         configId: row.configId,
@@ -192,6 +195,7 @@ class SyncService {
 
     final col = _firestore.collection('${FirestorePaths.userDoc(uid)}/solutionCounts');
     for (final row in rows) {
+      _ensureStillSignedIn(uid);
       final docId = '${row.puzzleDate}__${row.configId}';
       final doc = col.doc(docId);
       await doc.set(
@@ -225,6 +229,7 @@ class SyncService {
 
     final col = _firestore.collection(FirestorePaths.userAssists(uid));
     for (final row in rows) {
+      _ensureStillSignedIn(uid);
       final doc = col.doc('${row.puzzleDate}__${row.configId}');
       final assistedAt = await _firestore.runTransaction((final transaction) async {
         final remote = (await transaction.get(doc)).data()?['assistedAt'] as int?;
@@ -277,12 +282,14 @@ class SyncService {
             .get(_fromServer);
     var latest = checkpoint ?? 0;
     for (final doc in snap.docs) {
+      _ensureStillSignedIn(uid);
       await apply(doc);
       // Null while this device's own write is still pending.
       if (doc.data()['serverUpdatedAt'] case final Timestamp time) {
         latest = math.max(latest, time.microsecondsSinceEpoch);
       }
     }
+    _ensureStillSignedIn(uid);
     await prefs.setInt(key, latest);
   }
 
@@ -427,6 +434,11 @@ class SyncService {
               ),
             );
       });
+
+  /// After a sign-out or an account switch, the rest is left to the sync of the next account.
+  void _ensureStillSignedIn(final String uid) {
+    if (_auth.currentUser?.uid != uid) throw StateError('The signed-in account changed during sync');
+  }
 
   Future<bool> _collectionHasDocs(final String path) async {
     final snap = await _firestore.collection(path).limit(1).get(_fromServer);

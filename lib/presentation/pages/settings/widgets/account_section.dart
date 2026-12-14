@@ -7,6 +7,7 @@ import 'package:caesar_puzzle/presentation/pages/achievements/achievements_scree
 import 'package:caesar_puzzle/presentation/pages/leaderboard/leaderboard_screen.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/bloc/public_profile_cubit.dart';
 import 'package:caesar_puzzle/presentation/pages/settings/widgets/account_display.dart';
+import 'package:caesar_puzzle/presentation/pages/settings/widgets/delete_account_dialog.dart';
 import 'package:caesar_puzzle/presentation/theme/game_colors.dart';
 import 'package:caesar_puzzle/presentation/widgets/confirm_dialog.dart';
 import 'package:caesar_puzzle/presentation/widgets/controls/app_switch.dart';
@@ -29,37 +30,6 @@ class AccountSection extends StatefulWidget {
 }
 
 class _AccountSectionState extends State<AccountSection> {
-  @override
-  void didUpdateWidget(covariant final AccountSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final previous = oldWidget.auth.pendingCloudReplace;
-    final current = widget.auth.pendingCloudReplace;
-    if (current != null && previous != current) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _showCloudReplaceDialog();
-      });
-    }
-  }
-
-  Future<void> _showCloudReplaceDialog() async {
-    final cubit = context.read<AuthCubit>();
-    final shouldContinue = await ConfirmDialog.show(
-      context,
-      title: S.current.accountCloudReplaceTitle,
-      message: S.current.accountCloudReplaceMessage,
-      cancelLabel: S.current.accountCloudReplaceCancel,
-      confirmLabel: S.current.accountCloudReplaceContinue,
-      isDefault: true,
-    );
-    if (!mounted) return;
-    if (shouldContinue) {
-      await cubit.confirmCloudReplace();
-      return;
-    }
-    await cubit.cancelCloudReplace();
-  }
-
   Future<void> _setLeaderboardVisibility(final bool enabled) async {
     final cubit = context.read<PublicProfileCubit>();
     if (!enabled) {
@@ -78,22 +48,24 @@ class _AccountSectionState extends State<AccountSection> {
 
   Future<void> _showDeleteAccountDialog() async {
     final cubit = context.read<AuthCubit>();
+    final uid = widget.auth.user?.uid;
     final provider = _providerLabel(widget.auth.user);
-    final shouldDelete = await ConfirmDialog.show(
+    if (provider == 'Apple' && !cubit.canRevokeAppleAccess) {
+      await DeleteAccountDialog.showAppleUnsupported(context);
+      return;
+    }
+    final deleteLocalHistory = await DeleteAccountDialog.show(
       context,
-      title: S.current.accountDeleteTitle,
       message: [
         S.current.accountDeleteMessage,
         if (provider != null) S.current.accountDeleteConfirmIdentityMessage(provider),
       ].join('\n\n'),
-      cancelLabel: S.current.historySessionDialogCancel,
       confirmLabel: provider == null
           ? S.current.accountDeleteAction
           : S.current.accountDeleteContinueToProvider(provider),
-      destructive: true,
     );
-    if (!mounted || !shouldDelete) return;
-    await cubit.deleteAccount();
+    if (!mounted || deleteLocalHistory == null) return;
+    await cubit.deleteAccount(deleteLocalHistory: deleteLocalHistory, expectedUid: uid);
   }
 
   @override
@@ -229,6 +201,8 @@ class _SignedIn extends StatelessWidget {
     final realName = AccountDisplay.bestDisplayName(user);
     final displayName = AccountDisplay.nameOrNickname(user);
     final provider = _providerLabel(user);
+    final busy = auth.isLoading;
+    void open(final Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -247,8 +221,7 @@ class _SignedIn extends StatelessWidget {
               icon: Icons.emoji_events_outlined,
               title: S.current.achievementsTitle,
               trailing: Icon(Icons.chevron_right, color: colors.textSecondary),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AchievementsScreen())),
+              onTap: busy ? null : () => open(const AchievementsScreen()),
             ),
           ],
         ),
@@ -264,7 +237,7 @@ class _SignedIn extends StatelessWidget {
               ),
               trailing: AppSwitch(
                 value: publicProfile.enabled,
-                onChanged: publicProfile.isLoading ? null : onSetVisibility,
+                onChanged: publicProfile.isLoading || busy ? null : onSetVisibility,
                 semanticLabel: S.current.accountLeaderboardVisibility,
               ),
             ),
@@ -274,7 +247,7 @@ class _SignedIn extends StatelessWidget {
                 title: S.current.accountLeaderboardShowName,
                 trailing: AppSwitch(
                   value: publicProfile.showName,
-                  onChanged: profileCubit.toggleShowName,
+                  onChanged: busy ? null : profileCubit.toggleShowName,
                   semanticLabel: S.current.accountLeaderboardShowName,
                 ),
               ),
@@ -282,14 +255,13 @@ class _SignedIn extends StatelessWidget {
               icon: Icons.leaderboard_outlined,
               title: S.current.leaderboardTitle,
               trailing: Icon(Icons.chevron_right, color: colors.textSecondary),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LeaderboardScreen())),
+              onTap: busy ? null : () => open(const LeaderboardScreen()),
             ),
           ],
         ),
         _sectionGap,
         InsetSection(
-          children: [_SyncRow(sync: publicProfile.syncStatus, isAuthLoading: auth.isLoading)],
+          children: [_SyncRow(sync: publicProfile.syncStatus, isAuthLoading: busy)],
         ),
         _sectionGap,
         InsetSection(
@@ -297,16 +269,21 @@ class _SignedIn extends StatelessWidget {
             InsetRow(
               icon: Icons.logout,
               title: S.current.accountSignOut,
-              onTap: auth.isLoading ? null : cubit.signOut,
+              onTap: busy ? null : cubit.signOut,
             ),
             InsetRow(
               icon: Icons.delete_outline,
               title: S.current.accountDeleteAction,
               titleColor: colors.bad,
-              onTap: auth.isLoading ? null : onDeleteAccount,
+              onTap: busy ? null : onDeleteAccount,
             ),
           ],
         ),
+        if (busy)
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Center(child: CircularProgressIndicator.adaptive()),
+          ),
       ],
     );
   }

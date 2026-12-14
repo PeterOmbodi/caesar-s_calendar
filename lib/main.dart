@@ -1,3 +1,4 @@
+import 'package:caesar_puzzle/presentation/auth/account_notices.dart';
 import 'package:caesar_puzzle/presentation/auth/bloc/auth_cubit.dart';
 import 'package:caesar_puzzle/presentation/bloc/app_bloc_observer.dart';
 import 'package:caesar_puzzle/presentation/layout/screen_spec.dart';
@@ -119,7 +120,7 @@ class MyApp extends StatelessWidget {
               }
               return supportedLocales.first;
             },
-            home: Material(child: const PuzzleScreen()),
+            home: const AccountNotices(child: Material(child: PuzzleScreen())),
           );
         },
       ),

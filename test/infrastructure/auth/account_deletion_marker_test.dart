@@ -14,7 +14,7 @@ void main() {
   });
 
   test('round-trips both stages', () async {
-    await marker.start('u1');
+    await marker.start('u1', deleteLocalHistory: false);
     expect(
       await marker.read(),
       isA<AccountDeletionProgress>().having((final p) => p.authDeleted, 'authDeleted', isFalse),
@@ -25,6 +25,28 @@ void main() {
 
     expect(progress?.uid, 'u1');
     expect(progress?.authDeleted, isTrue);
+  });
+
+  test('keeps the history choice through the Auth-deleted stage', () async {
+    await marker.start('u1', deleteLocalHistory: true);
+    await marker.markAuthDeleted('u1');
+
+    final progress = await marker.read();
+
+    expect(progress?.authDeleted, isTrue);
+    expect(progress?.deleteLocalHistory, isTrue);
+  });
+
+  test('a marker of build 58 has no choice, which keeps the history', () async {
+    preferences.values[_key] = '{"uid":"u1","authDeleted":true}';
+
+    expect((await marker.read())?.deleteLocalHistory, isNull);
+  });
+
+  test('reads what another browser tab wrote', () async {
+    await marker.read();
+
+    expect(preferences.reloads, 1);
   });
 
   test('reads a bare UID from earlier builds as not yet deleted', () async {
@@ -53,7 +75,7 @@ void main() {
   test('throws when the stage is not saved', () async {
     preferences.setResult = false;
 
-    await expectLater(marker.start('u1'), throwsStateError);
+    await expectLater(marker.start('u1', deleteLocalHistory: false), throwsStateError);
     await expectLater(marker.markAuthDeleted('u1'), throwsStateError);
   });
 
@@ -69,6 +91,12 @@ class _Preferences implements SharedPreferences {
   final values = <String, String>{};
   bool setResult = true;
   bool removeResult = true;
+  int reloads = 0;
+
+  @override
+  Future<void> reload() async {
+    reloads++;
+  }
 
   @override
   String? getString(final String key) => values[key];

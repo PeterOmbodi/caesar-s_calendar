@@ -29,12 +29,45 @@ service cloud.firestore {
         && isDayOrNull(data.get('streakLastDay' + level, null));
     }
 
+    // While the account's deletion record is fresh, its documents cannot be created again, also by other devices whose
+    // ID token is still valid and by their queued offline writes. Updates need no check: the record is written before
+    // the cleanup, which deletes every document after it, so any write after that is a create. This keeps the extra
+    // read off the most frequent writes.
+    function isBeingDeleted(uid) {
+      let record = /databases/$(database)/documents/accountDeletions/$(uid);
+      return exists(record) && get(record).data.expireAt > request.time;
+    }
+
+    function canCreate(uid) {
+      return isOwner(uid) && !isBeingDeleted(uid);
+    }
+
     // Private per-user data (sessions/configs/solvedSolutions/etc.)
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, update, delete: if isOwner(uid);
+      allow create: if canCreate(uid);
       match /{document=**} {
-        allow read, write: if isOwner(uid);
+        allow read, update, delete: if isOwner(uid);
+        allow create: if canCreate(uid);
       }
+    }
+
+    // Written by the deleting device before any data is deleted. It only shows that a deletion started. A player
+    // signing in to another account reads it, so that history of a possibly deleted account is not replaced without
+    // asking; it cannot be listed. Only an owner can renew it, never shorten or remove it, so an interrupted deletion
+    // stops blocking creates once it expires.
+    match /accountDeletions/{uid} {
+      function isRecord(data) {
+        return data.keys().hasOnly(['expireAt'])
+          && data.expireAt is timestamp
+          && data.expireAt > request.time + duration.value(1, 'h')
+          && data.expireAt < request.time + duration.value(2, 'd');
+      }
+
+      allow get: if isSignedIn();
+      allow create: if isOwner(uid) && isRecord(request.resource.data);
+      allow update: if isOwner(uid) && isRecord(request.resource.data)
+        && request.resource.data.expireAt >= resource.data.expireAt;
     }
 
     // Exists only while the player shows up in leaderboards.
@@ -56,7 +89,8 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn();
-      allow create, update: if isOwner(uid) && isProfile(request.resource.data);
+      allow create: if canCreate(uid) && isProfile(request.resource.data);
+      allow update: if isOwner(uid) && isProfile(request.resource.data);
       allow delete: if isOwner(uid);
     }
 
@@ -105,7 +139,7 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn();
-      allow create: if isOwner(uid) && isBoardId() && isEntry(request.resource.data);
+      allow create: if canCreate(uid) && isBoardId() && isEntry(request.resource.data);
       allow update: if isOwner(uid) && isBoardId() && (isEntry(request.resource.data) || isRename());
       allow delete: if isOwner(uid);
     }

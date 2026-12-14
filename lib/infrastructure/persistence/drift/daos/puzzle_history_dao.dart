@@ -5,6 +5,7 @@ import 'package:caesar_puzzle/infrastructure/persistence/drift/tables/puzzle_con
 import 'package:caesar_puzzle/infrastructure/persistence/drift/tables/puzzle_sessions.dart';
 import 'package:caesar_puzzle/infrastructure/persistence/drift/tables/puzzle_solution_counts.dart';
 import 'package:caesar_puzzle/infrastructure/persistence/drift/tables/puzzle_solved_solutions.dart';
+import 'package:caesar_puzzle/infrastructure/sync/sync_state.dart';
 import 'package:drift/drift.dart';
 
 part 'puzzle_history_dao.g.dart';
@@ -128,6 +129,25 @@ class PuzzleHistoryDao extends DatabaseAccessor<AppDatabase> with _$PuzzleHistor
       batch.deleteAll(puzzleSolutionCounts);
       batch.deleteAll(puzzleSessions);
       batch.deleteAll(puzzleConfigs);
+    });
+  }
+
+  /// Remote ids of another account are dropped with the clean state.
+  Future<void> markAllDirty() async {
+    final dirty = Value(SyncState.dirty.code);
+    await batch((final batch) {
+      batch
+        ..update(puzzleConfigs, PuzzleConfigsCompanion(remoteId: const Value(null), syncState: dirty))
+        ..update(puzzleSessions, PuzzleSessionsCompanion(remoteId: const Value(null), syncState: dirty))
+        ..update(
+          puzzleSolvedSolutions,
+          PuzzleSolvedSolutionsCompanion(remoteId: const Value(null), syncState: dirty),
+        )
+        ..update(
+          puzzleSolutionCounts,
+          PuzzleSolutionCountsCompanion(remoteId: const Value(null), syncState: dirty),
+        )
+        ..update(puzzleAssists, PuzzleAssistsCompanion(remoteId: const Value(null), syncState: dirty));
     });
   }
 

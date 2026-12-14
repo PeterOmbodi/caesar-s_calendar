@@ -38,6 +38,10 @@ class AuthService {
   static const _cloudStepTimeout = Duration(seconds: 30);
   static const _cloudCleanupTimeout = Duration(minutes: 2);
 
+  /// Security rules refuse writes under a UID while its deletion record is fresh. Covers the rest of the deletion
+  /// and the hour an already issued ID token stays valid; a retry renews it, an abandoned deletion stops blocking.
+  static const _deletionRecordLifetime = Duration(days: 1);
+
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final GoogleSignIn _google;
@@ -157,10 +161,15 @@ class AuthService {
     }
   }
 
+  /// Without these scopes Apple creates an authorization that never shares the email or name, also for a later
+  /// sign-in that asks for them.
+  static AppleAuthProvider _appleProvider() => AppleAuthProvider()
+    ..addScope('email')
+    ..addScope('name');
+
   Future<Either<AuthFailure, UserCredential>> _signInWithAppleOnWeb() async {
     try {
-      final provider = AppleAuthProvider();
-      final result = await _auth.signInWithPopup(provider).timeout(_webPopupSignInTimeout);
+      final result = await _auth.signInWithPopup(_appleProvider()).timeout(_webPopupSignInTimeout);
       await _ensureUserDoc();
       return Right(result);
     } on FirebaseAuthException catch (e) {
@@ -186,18 +195,37 @@ class AuthService {
   }
 
   /// Throws [AuthCanceledFailure] when the player cancels; see [AccountDeletionFlow].
-  Future<void> deleteCurrentAccount() async {
+  Future<void> deleteCurrentAccount({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     if (!isAvailable) {
       throw const AuthUnavailableFailure();
     }
-    await AccountDeletionFlow(steps: _FirebaseAccountDeletionSteps(this), marker: _deletionMarker).run();
+    await AccountDeletionFlow(
+      steps: _FirebaseAccountDeletionSteps(this, _auth.currentUser),
+      marker: _deletionMarker,
+    ).run(deleteLocalHistory: deleteLocalHistory, expectedUid: expectedUid);
   }
+
+  /// FlutterFire revokes Apple tokens only on Apple platforms.
+  bool get canRevokeAppleAccess =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+
+  /// Throws [FirebaseAuthException] `user-not-found` when the account was deleted.
+  Future<void> reloadCurrentUser() async {
+    await _auth.currentUser?.reload();
+  }
+
+  /// Only that a deletion of [uid] was started; it may have failed and left the account in place.
+  Future<bool> hasAccountDeletionRecord(final String uid) async =>
+      (await _firestore.doc(FirestorePaths.accountDeletionDoc(uid)).get(const GetOptions(source: Source.server)))
+          .exists;
 
   Future<InterruptedAccountDeletion> interruptedAccountDeletion() => _deletionRecovery.onLaunch(currentUser?.uid);
 
   /// Call after [deleteCurrentAccount]; see [AccountDeletionRecovery.finishLocally].
-  Future<void> finishAccountDeletionLocally(final String uid, final Future<void> Function() resetLocalProfile) =>
-      _deletionRecovery.finishLocally(uid, resetLocalProfile);
+  Future<void> finishAccountDeletionLocally(
+    final String uid,
+    final Future<void> Function({required bool deleteHistory}) resetLocalProfile,
+  ) => _deletionRecovery.finishLocally(uid, resetLocalProfile);
 
   Future<bool> isAccountDeletionPendingFor(final String uid) => _deletionRecovery.isPendingFor(uid);
 
@@ -210,12 +238,18 @@ class AuthService {
     final user = _auth.currentUser;
     if (user == null) return;
     final now = FieldValue.serverTimestamp();
-    await _firestore.collection('users').doc(user.uid).set({
-      'uid': user.uid,
-      'createdAt': now,
-      'updatedAt': now,
-      'isAnonymous': user.isAnonymous,
-    }, SetOptions(merge: true));
+    try {
+      await _firestore.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'createdAt': now,
+        'updatedAt': now,
+        'isAnonymous': user.isAnonymous,
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      // Refused while a deletion of this account is in progress; the session check decides what follows.
+      if (e.code != 'permission-denied') rethrow;
+      debugPrint('User document not written: $e');
+    }
   }
 
   String? _bestDisplayName(final User? user) {
@@ -244,7 +278,7 @@ class AuthService {
       if (providerIds.contains(appleProviderId)) {
         if (kIsWeb) throw const AccountDeletionUnsupportedFailure();
         // Returns the fresh authorization code required for revoke.
-        final result = await user.reauthenticateWithProvider(AppleAuthProvider());
+        final result = await user.reauthenticateWithProvider(_appleProvider());
         return AccountReauthentication(
           uid: result.user?.uid ?? user.uid,
           appleAuthorizationCode: result.additionalUserInfo?.authorizationCode,
@@ -291,6 +325,11 @@ class AuthService {
 
   /// Server reads: a cached snapshot could miss documents.
   Future<void> _deleteCloudData(final String uid) async {
+    // First, so that other devices of this account cannot write the data back while it is being deleted.
+    await _firestore
+        .doc(FirestorePaths.accountDeletionDoc(uid))
+        .set({'expireAt': Timestamp.fromDate(DateTime.now().add(_deletionRecordLifetime))})
+        .timeout(_cloudStepTimeout);
     await _deleteCollection(FirestorePaths.userSessions(uid));
     await _deleteCollection(FirestorePaths.userConfigs(uid));
     await _deleteCollection(FirestorePaths.userSolvedSolutions(uid));
@@ -329,25 +368,25 @@ class AuthService {
   }
 }
 
+/// Works on the user signed in when the deletion started, never on whoever is signed in later.
 final class _FirebaseAccountDeletionSteps implements AccountDeletionSteps {
-  _FirebaseAccountDeletionSteps(this._service);
+  _FirebaseAccountDeletionSteps(this._service, this._startUser);
 
   final AuthService _service;
+  final User? _startUser;
 
-  User get _user => _service._auth.currentUser ?? (throw const AuthUnavailableFailure('No signed-in user to delete'));
+  User get _user => _startUser ?? (throw const AuthUnavailableFailure('No signed-in user to delete'));
 
   @override
   String? get currentUid => _service._auth.currentUser?.uid;
 
   @override
   Set<String> get providerIds => {
-    for (final profile in _service._auth.currentUser?.providerData ?? const <UserInfo>[]) profile.providerId,
+    for (final profile in _startUser?.providerData ?? const <UserInfo>[]) profile.providerId,
   };
 
-  /// FlutterFire revokes Apple tokens only on Apple platforms.
   @override
-  bool get canRevokeAppleAccess =>
-      !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS);
+  bool get canRevokeAppleAccess => _service.canRevokeAppleAccess;
 
   @override
   Future<AccountReauthentication> reauthenticate() => _service._reauthenticateForDeletion(_user);
