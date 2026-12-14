@@ -1,19 +1,15 @@
 import 'dart:async';
 
 import 'package:bloc/bloc.dart';
-import 'package:caesar_puzzle/application/contracts/puzzle_history_repository.dart';
-import 'package:caesar_puzzle/application/puzzle_history_use_case.dart';
 import 'package:caesar_puzzle/infrastructure/auth/account_deletion.dart';
 import 'package:caesar_puzzle/infrastructure/auth/account_session_monitor.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice.dart';
-import 'package:caesar_puzzle/infrastructure/auth/local_profile_store.dart';
-import 'package:caesar_puzzle/infrastructure/auth/notice_leadership.dart';
+import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice_coordinator.dart';
+import 'package:caesar_puzzle/infrastructure/auth/local_history_coordinator.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
-import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 
@@ -22,64 +18,27 @@ part 'auth_state.dart';
 
 @lazySingleton
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(
-    this._auth,
-    this._historyRepository,
-    this._syncService,
-    this._puzzleHistoryUseCase,
-    this._syncRunner,
-    this._profile,
-    this._notices,
-    this._session,
-    this._leadership,
-  ) : _noticePollInterval = const Duration(seconds: 1),
-      super(AuthState.initial(isAvailable: _auth.isAvailable)) {
-    _init();
-  }
-
-  @visibleForTesting
-  AuthCubit.withNoticeTimings(
-    this._auth,
-    this._historyRepository,
-    this._syncService,
-    this._puzzleHistoryUseCase,
-    this._syncRunner,
-    this._profile,
-    this._notices,
-    this._session,
-    this._leadership, {
-    required this._noticePollInterval,
-  }) : super(AuthState.initial(isAvailable: _auth.isAvailable)) {
+  AuthCubit(this._auth, this._syncRunner, this._session, this._history, this._deletedAccount)
+    : super(AuthState.initial(isAvailable: _auth.isAvailable)) {
     _init();
   }
 
   final AuthService _auth;
-  final PuzzleHistoryRepository _historyRepository;
-  final SyncService _syncService;
-  final PuzzleHistoryUseCase _puzzleHistoryUseCase;
   final SyncRunner _syncRunner;
-  final LocalProfileStore _profile;
-  final DeletedAccountNotices _notices;
   final AccountSessionMonitor _session;
-  final NoticeLeadership _leadership;
-
-  /// How often an open deleted-account question checks whether it was settled elsewhere, e.g. by a sign-in.
-  final Duration _noticePollInterval;
-
-  final DateTime _launchedAt = DateTime.now();
+  final LocalHistoryCoordinator _history;
+  final DeletedAccountNoticeCoordinator _deletedAccount;
 
   StreamSubscription<User?>? _sub;
   StreamSubscription<SessionCheck>? _endings;
-  Timer? _noticePoll;
-  String? _askingAbout;
-
-  /// This tab's turn to ask; completing it lets the next waiting tab ask.
-  Completer<void>? _turn;
+  StreamSubscription<String?>? _asked;
   String? _lastUid;
   String? _handlingDeletionOf;
 
   /// A sign-out this cubit started, so its auth event is not mistaken for a lost session.
   String? _expectedSignOutUid;
+
+  bool get canRevokeAppleAccess => _auth.canRevokeAppleAccess;
 
   Future<void> _init() async {
     if (!_auth.isAvailable) {
@@ -92,11 +51,12 @@ class AuthCubit extends Cubit<AuthState> {
       onError: (final Object e, _) => emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e))),
     );
     _endings = _session.endings.listen((final check) => unawaited(_onSessionEnded(check)));
+    _asked = _deletedAccount.asked.listen((final uid) => emit(state.copyWith(deletedAccountUid: uid)));
     final currentUser = _auth.currentUser;
     _lastUid = currentUser?.uid;
     try {
       if (await _resumeInterruptedDeletion(currentUser)) return;
-      await _resumeDeletedAccountNotice();
+      await _deletedAccount.resume();
     } catch (e) {
       emit(state.copyWith(user: currentUser, isLoading: false, failure: AuthFailure.from(e)));
       return;
@@ -117,118 +77,54 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<void> signInWithGoogle() async {
-    emit(state.copyWith(isLoading: true, failure: null, endedSessionUid: null));
-    try {
-      await _runWithSyncPaused(() async {
-        final result = await _auth.signInWithGoogle();
-        await _handleAuthResult(result);
-      });
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
-  }
+  Future<void> signInWithGoogle() => _signIn(_auth.signInWithGoogle);
 
-  Future<void> signInWithApple() async {
-    emit(state.copyWith(isLoading: true, failure: null, endedSessionUid: null));
-    try {
-      await _runWithSyncPaused(() async {
-        final result = await _auth.signInWithApple();
-        await _handleAuthResult(result);
-      });
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
-  }
+  Future<void> signInWithApple() => _signIn(_auth.signInWithApple);
 
   Future<void> signOut() async {
     final previousUid = _auth.currentUser?.uid;
     emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null, pendingRetainedHistory: null));
-    try {
+    await _guarded(() async {
       await _runWithSyncPaused(() async {
-        if (previousUid != null && await _profile.retainedFrom() == null) {
-          await _profile.bind(previousUid);
-        }
+        if (previousUid != null) await _history.keepBoundAfterSignOut(previousUid);
         await _signOutLocally();
       });
       emit(state.copyWith(user: null, isLoading: false, failure: null));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
+    });
   }
 
   Future<void> confirmCloudReplace() async {
     final request = state.pendingCloudReplace;
     if (request == null) return;
     emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
-    try {
-      await _runWithSyncPaused(() async {
-        await _completeSignedInUserTransition(request.uid);
-      });
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
+    await _guarded(() => _runWithSyncPaused(() => _completeSignedInUserTransition(request.uid)));
   }
 
   Future<void> cancelCloudReplace() async {
     emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
-    try {
+    await _guarded(() async {
       await _runWithSyncPaused(_signOutLocally);
       emit(state.copyWith(user: null, isLoading: false, failure: null));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
+    });
   }
 
-  Future<void> uploadRetainedHistory() async {
-    final request = state.pendingRetainedHistory;
-    if (request == null) return;
-    emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
-    try {
-      await _runWithSyncPaused(() async {
-        if (_auth.currentUser?.uid != request.uid) return;
-        await _historyRepository.markAllLocalDataForUpload();
-        await _syncService.clearAllSyncCheckpoints();
-        // Bound before released: until released, sync stays off and the question returns after a crash.
-        await _profile.bind(request.uid);
-        await _releaseRetainedHistory();
-        await _syncRunner.runExclusiveSync();
-      });
-      emit(state.copyWith(isLoading: false));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
-  }
+  Future<void> uploadRetainedHistory() => _answerRetainedHistory((final uid) async {
+    await _history.uploadKeptTo(uid);
+    await _syncRunner.runExclusiveSync();
+  });
 
-  Future<void> discardRetainedHistory() async {
-    final request = state.pendingRetainedHistory;
-    if (request == null) return;
-    emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
-    try {
-      await _runWithSyncPaused(() async {
-        if (_auth.currentUser?.uid != request.uid) return;
-        await _historyRepository.clearLocalData();
-        _puzzleHistoryUseCase.resetSession();
-        await _releaseRetainedHistory();
-        await _completeSignedInUserTransition(request.uid);
-      });
-      emit(state.copyWith(isLoading: false));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
-  }
+  Future<void> discardRetainedHistory() => _answerRetainedHistory((final uid) async {
+    await _history.discardKept();
+    await _completeSignedInUserTransition(uid);
+  });
 
   Future<void> cancelRetainedHistory() async {
     emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
-    try {
+    await _guarded(() async {
       await _runWithSyncPaused(_signOutLocally);
       emit(state.copyWith(user: null, isLoading: false, failure: null));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
+    });
   }
-
-  bool get canRevokeAppleAccess => _auth.canRevokeAppleAccess;
 
   /// Cloud data is always deleted; the history on this device only when [deleteLocalHistory] is set.
   Future<void> deleteAccount({final bool deleteLocalHistory = false, final String? expectedUid}) async {
@@ -244,9 +140,7 @@ class AuthCubit extends Cubit<AuthState> {
           _expectedSignOutUid = null;
           rethrow;
         }
-        await _auth.finishAccountDeletionLocally(uid, ({required final bool deleteHistory}) async {
-          await _clearDeletedProfile(uid, deleteHistory: deleteHistory);
-        });
+        await _finishDeletionLocally(uid);
       });
       emit(state.copyWith(user: null, isLoading: false, failure: null));
     } on AuthCanceledFailure {
@@ -256,28 +150,56 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<void> keepDeletedAccountHistory() => _decideDeletedAccount(LocalHistoryDecision.keep);
+  Future<void> keepDeletedAccountHistory() => _answerDeletedAccount(LocalHistoryDecision.keep);
 
-  Future<void> deleteDeletedAccountHistory() => _decideDeletedAccount(LocalHistoryDecision.delete);
+  Future<void> deleteDeletedAccountHistory() => _answerDeletedAccount(LocalHistoryDecision.delete);
 
-  /// The dialog was dismissed: nothing is deleted, other open tabs do not ask, the next launch does.
-  void postponeDeletedAccountDecision() {
-    final uid = state.deletedAccountUid;
-    _stopNoticePolling();
-    emit(state.copyWith(deletedAccountUid: null));
-    if (uid == null) {
-      _endTurn();
-      return;
-    }
-    unawaited(
-      _notices
-          .postpone(uid, DateTime.now())
-          .catchError((final Object e) => debugPrint('Deleted account notice not postponed: $e'))
-          .whenComplete(_endTurn),
-    );
-  }
+  void postponeDeletedAccountDecision() => unawaited(_deletedAccount.postpone());
 
   void dismissEndedSession() => emit(state.copyWith(endedSessionUid: null));
+
+  Future<void> _signIn(final Future<Either<AuthFailure, UserCredential>> Function() provider) async {
+    emit(state.copyWith(isLoading: true, failure: null, endedSessionUid: null));
+    await _guarded(() => _runWithSyncPaused(() async => _handleAuthResult(await provider())));
+  }
+
+  /// Every action ends its loading, also when it fails.
+  Future<void> _guarded(final Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
+    }
+  }
+
+  /// Changes nothing when another account was signed in while the question was open.
+  Future<void> _answerRetainedHistory(final Future<void> Function(String uid) answer) async {
+    final request = state.pendingRetainedHistory;
+    if (request == null) return;
+    emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
+    await _guarded(() async {
+      await _runWithSyncPaused(() async {
+        if (_auth.currentUser?.uid == request.uid) await answer(request.uid);
+      });
+      emit(state.copyWith(isLoading: false));
+    });
+  }
+
+  Future<void> _answerDeletedAccount(final LocalHistoryDecision decision) async {
+    if (state.deletedAccountUid == null) return;
+    emit(state.copyWith(isLoading: true, failure: null));
+    await _guarded(() async {
+      await _deletedAccount.answer(decision);
+      emit(state.copyWith(isLoading: false));
+    });
+  }
+
+  Future<void> _finishDeletionLocally(final String uid) async {
+    await _auth.finishAccountDeletionLocally(uid, ({required final bool deleteHistory}) async {
+      await _history.finishDeletionOf(uid, deleteHistory: deleteHistory);
+      _session.forget();
+    });
+  }
 
   /// True when an interrupted deletion decides the launch state.
   Future<bool> _resumeInterruptedDeletion(final User? currentUser) async {
@@ -285,9 +207,7 @@ class AuthCubit extends Cubit<AuthState> {
       case NoInterruptedAccountDeletion():
         return false;
       case AccountDeletionLocalCleanupPending(:final uid):
-        await _auth.finishAccountDeletionLocally(uid, ({required final bool deleteHistory}) async {
-          await _clearDeletedProfile(uid, deleteHistory: deleteHistory);
-        });
+        await _finishDeletionLocally(uid);
         return false;
       case AccountDeletionUnfinished():
         emit(
@@ -301,101 +221,16 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// A question left open, or a decision that a closed tab or a killed app did not apply.
-  Future<void> _resumeDeletedAccountNotice() async {
-    if ((await _notices.current())?.uid case final uid?) _askAboutDeletedAccount(uid);
-  }
-
-  /// Waits for this tab's turn, so that one tab of the browser asks at a time.
-  void _askAboutDeletedAccount(final String uid) {
-    if (_askingAbout == uid) return;
-    _askingAbout = uid;
-    unawaited(
-      _leadership
-          .runExclusive(() => _askDuringTurn(uid))
-          .catchError((final Object e) => debugPrint('Deleted account question failed: $e'))
-          .whenComplete(() {
-            if (_askingAbout == uid) _askingAbout = null;
-          }),
-    );
-  }
-
-  /// Holds the turn until the question is answered, postponed or settled elsewhere.
-  Future<void> _askDuringTurn(final String uid) async {
-    if (isClosed) return;
-    final notice = await _notices.current();
-    if (notice == null || notice.uid != uid) return;
-    if (notice.decision case final decision?) {
-      await _runWithSyncPaused(() => _applyHistoryDecision(uid, decision));
-      return;
-    }
-    if (notice.postponedAt case final at? when !at.isBefore(_launchedAt)) return;
-    if (await _profile.retainedFrom() != uid) {
-      await _notices.close(uid);
-      return;
-    }
-    if (isClosed) return;
-    final turn = _turn = Completer<void>();
-    emit(state.copyWith(deletedAccountUid: uid));
-    _startNoticePolling(uid);
-    await turn.future;
-  }
-
-  void _endTurn() {
-    final turn = _turn;
-    _turn = null;
-    if (turn != null && !turn.isCompleted) turn.complete();
-  }
-
-  /// Only the history of [uid] is deleted, and only when the player chose it; otherwise it stays retained.
-  Future<void> _clearDeletedProfile(final String uid, {required final bool deleteHistory}) async {
-    final ownsHistory = await _profile.boundUid() == uid || await _profile.retainedFrom() == uid;
-    if (deleteHistory) {
-      if (ownsHistory) {
-        await _historyRepository.clearLocalData();
-        _puzzleHistoryUseCase.resetSession();
-      }
-      if (await _profile.retainedFrom() == uid) await _profile.clearRetained();
-    } else if (ownsHistory) {
-      await _profile.retain(uid);
-    }
-    await _syncService.clearAllSyncCheckpoints();
-    await _profile.unbind(uid);
-    _session.forget();
-  }
-
-  /// Retained first: after a crash the history can then be neither imported by nor wiped for another account.
-  Future<void> _detachHistoryFrom(final String uid) async {
-    await _profile.retain(uid);
-    await _syncService.clearAllSyncCheckpoints();
-    await _profile.unbind(uid);
-  }
-
-  Future<void> _releaseRetainedHistory() async {
-    final from = await _profile.retainedFrom();
-    await _profile.clearRetained();
-    if (from != null) await _notices.close(from);
-  }
-
   /// True when the player must first decide about kept history; the request is emitted and sync stays paused.
   Future<bool> _askAboutRetainedHistory(final String uid) async {
-    final bound = await _profile.boundUid();
-    if (bound != null && bound != uid && await _mayHaveBeenDeleted(bound)) {
-      await _detachHistoryFrom(bound);
+    final needed = await _history.needsDecisionBeforeSignIn(uid, mayHaveBeenDeleted: _mayHaveBeenDeleted);
+    if (needed) {
+      emit(state.copyWith(isLoading: false, failure: null, pendingRetainedHistory: RetainedHistoryRequest(uid: uid)));
     }
-    if (await _profile.retainedFrom() == null) return false;
-    if (!await _historyRepository.hasAnyLocalSessions()) {
-      await _releaseRetainedHistory();
-      return false;
-    }
-    emit(
-      state.copyWith(isLoading: false, failure: null, pendingRetainedHistory: RetainedHistoryRequest(uid: uid)),
-    );
-    return true;
+    return needed;
   }
 
-  /// Signing in to another account would otherwise replace the history of a deleted one without asking. A started
-  /// deletion is enough: the player is asked instead of the history being replaced, which is safe either way.
+  /// A started deletion is enough: the player is asked instead of the history being replaced, safe either way.
   Future<bool> _mayHaveBeenDeleted(final String uid) async {
     try {
       return await _auth.hasAccountDeletionRecord(uid);
@@ -405,78 +240,20 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<void> _decideDeletedAccount(final LocalHistoryDecision decision) async {
-    final uid = state.deletedAccountUid;
-    if (uid == null) return;
-    _stopNoticePolling();
-    emit(state.copyWith(isLoading: true, failure: null, deletedAccountUid: null));
-    try {
-      final decided = await _notices.decide(uid, decision);
-      if (decided != null) await _runWithSyncPaused(() => _applyHistoryDecision(uid, decided));
-      emit(state.copyWith(isLoading: false));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    } finally {
-      _endTurn();
+  Future<void> _onSessionEnded(final SessionCheck check) => _guarded(() async {
+    switch (check) {
+      case SessionAccountDeleted(:final uid):
+        await _onAccountDeletedElsewhere(uid);
+      case SessionEnded(:final uid):
+        await _onSessionLost(uid);
+      case SessionValid() || SessionAbsent() || SessionUnverified():
+        return;
     }
-  }
-
-  /// Applying twice is harmless, so the next turn may finish what a closed tab started.
-  Future<void> _applyHistoryDecision(final String uid, final LocalHistoryDecision decision) async {
-    // History handed over to another account is not this question's to delete.
-    final stillRetained = await _profile.retainedFrom() == uid && await _profile.boundUid() == null;
-    if (decision == LocalHistoryDecision.delete && stillRetained) {
-      await _historyRepository.clearLocalData();
-      _puzzleHistoryUseCase.resetSession();
-      await _profile.clearRetained();
-    }
-    await _notices.close(uid);
-  }
-
-  void _startNoticePolling(final String uid) {
-    _stopNoticePolling();
-    _noticePoll = Timer.periodic(_noticePollInterval, (_) => unawaited(_pollNotice(uid)));
-  }
-
-  void _stopNoticePolling() {
-    _noticePoll?.cancel();
-    _noticePoll = null;
-  }
-
-  /// Signing in with upload or deletion of the kept history closes the notice, also in another tab.
-  Future<void> _pollNotice(final String uid) async {
-    if (state.deletedAccountUid != uid) {
-      _stopNoticePolling();
-      return;
-    }
-    try {
-      if ((await _notices.current())?.uid == uid) return;
-      _stopNoticePolling();
-      if (state.deletedAccountUid == uid) emit(state.copyWith(deletedAccountUid: null));
-      _endTurn();
-    } catch (e) {
-      debugPrint('Deleted account notice check failed: $e');
-    }
-  }
-
-  Future<void> _onSessionEnded(final SessionCheck check) async {
-    try {
-      switch (check) {
-        case SessionAccountDeleted(:final uid):
-          await _onAccountDeletedElsewhere(uid);
-        case SessionEnded(:final uid):
-          await _onSessionLost(uid);
-        case SessionValid() || SessionAbsent() || SessionUnverified():
-          return;
-      }
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e)));
-    }
-  }
+  });
 
   Future<void> _onAccountDeletedElsewhere(final String uid) async {
     // Checks of several triggers can report the same deletion at once.
-    if (state.deletedAccountUid == uid || _askingAbout == uid || _handlingDeletionOf == uid) return;
+    if (_deletedAccount.isHandling(uid) || _handlingDeletionOf == uid) return;
     _handlingDeletionOf = uid;
     try {
       await _endDeletedAccountSession(uid);
@@ -492,10 +269,10 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
     // A late answer about an account whose history this device no longer holds.
-    if (await _profile.boundUid() != uid && await _profile.retainedFrom() != uid) return;
+    if (!await _history.isBoundTo(uid) && await _history.retainedFrom() != uid) return;
     await _runWithSyncPaused(() async {
-      await _notices.open(uid);
-      if (await _profile.boundUid() == uid) await _detachHistoryFrom(uid);
+      await _deletedAccount.open(uid);
+      if (await _history.isBoundTo(uid)) await _history.detachFrom(uid);
       if (_auth.currentUser?.uid == uid) await _signOutLocally();
       _session.forget();
     });
@@ -509,7 +286,7 @@ class AuthCubit extends Cubit<AuthState> {
         endedSessionUid: null,
       ),
     );
-    _askAboutDeletedAccount(uid);
+    _deletedAccount.ask(uid);
   }
 
   /// The history and its binding stay: signing in to the same account continues as before.
@@ -563,21 +340,16 @@ class AuthCubit extends Cubit<AuthState> {
           return;
         }
         if (await _askAboutRetainedHistory(uid)) return;
-        final bool hasCloudData;
+        final bool replacesLocal;
         try {
-          hasCloudData = await _syncService.hasCloudData(uid);
+          replacesLocal = await _history.wouldReplaceWithCloudData(uid);
         } catch (_) {
           await _signOutLocally();
           rethrow;
         }
-        final hasLocalSessions = await _historyRepository.hasAnyLocalSessions();
-        if (hasCloudData && hasLocalSessions) {
+        if (replacesLocal) {
           emit(
-            state.copyWith(
-              isLoading: false,
-              failure: null,
-              pendingCloudReplace: PendingCloudReplaceRequest(uid: uid),
-            ),
+            state.copyWith(isLoading: false, failure: null, pendingCloudReplace: PendingCloudReplaceRequest(uid: uid)),
           );
           return;
         }
@@ -590,12 +362,12 @@ class AuthCubit extends Cubit<AuthState> {
   /// signs out.
   Future<void> _completeSignedInUserTransition(final String uid) async {
     try {
-      await _prepareLocalDataForSignedInUser(uid);
+      await _history.prepareFor(uid);
     } catch (_) {
       await _signOutLocally();
       rethrow;
     }
-    await _profile.bind(uid);
+    await _history.bind(uid);
     await _syncRunner.runExclusiveSync();
     final deletionPending = await _auth.isAccountDeletionPendingFor(uid);
     emit(
@@ -607,36 +379,12 @@ class AuthCubit extends Cubit<AuthState> {
     );
   }
 
-  Future<void> _prepareLocalDataForSignedInUser(final String uid) async {
-    // Kept history is neither imported nor wiped here; the player decides about it first.
-    if (await _profile.retainedFrom() != null) throw StateError('Kept history has no decision yet');
-    final lastCloudUid = await _profile.boundUid();
-    if (lastCloudUid == uid) return;
-    final hasCloudData = await _syncService.hasCloudData(uid);
-
-    final shouldClearLocalData = lastCloudUid != null || hasCloudData;
-    if (shouldClearLocalData) {
-      await _resetLocalProfile();
-      return;
-    }
-
-    if (lastCloudUid == null) {
-      await _syncService.clearAllSyncCheckpoints();
-    }
-  }
-
-  Future<void> _resetLocalProfile() async {
-    await _historyRepository.clearLocalData();
-    await _syncService.clearAllSyncCheckpoints();
-    _puzzleHistoryUseCase.resetSession();
-  }
-
   @override
   Future<void> close() async {
-    _stopNoticePolling();
-    _endTurn();
     await _sub?.cancel();
     await _endings?.cancel();
+    await _asked?.cancel();
+    await _deletedAccount.dispose();
     return super.close();
   }
 }

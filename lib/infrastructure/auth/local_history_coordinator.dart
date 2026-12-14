@@ -1,0 +1,121 @@
+import 'package:caesar_puzzle/application/contracts/puzzle_history_repository.dart';
+import 'package:caesar_puzzle/application/puzzle_history_use_case.dart';
+import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice.dart';
+import 'package:caesar_puzzle/infrastructure/auth/local_profile_store.dart';
+import 'package:caesar_puzzle/infrastructure/sync/sync_service.dart';
+import 'package:injectable/injectable.dart';
+
+/// The local game history and the account it belongs to: binding, keeping it after a deletion, uploading it to
+/// another account and clearing it. Callers pause sync around these changes.
+@lazySingleton
+class LocalHistoryCoordinator {
+  const LocalHistoryCoordinator(this._history, this._useCase, this._sync, this._profile, this._notices);
+
+  final PuzzleHistoryRepository _history;
+  final PuzzleHistoryUseCase _useCase;
+  final SyncService _sync;
+  final LocalProfileStore _profile;
+  final DeletedAccountNotices _notices;
+
+  Future<String?> retainedFrom() => _profile.retainedFrom();
+
+  Future<bool> isBoundTo(final String uid) async => await _profile.boundUid() == uid;
+
+  /// After a sign-out the history stays bound, so signing in to the same account continues it.
+  Future<void> keepBoundAfterSignOut(final String uid) async {
+    if (await _profile.retainedFrom() == null) await _profile.bind(uid);
+  }
+
+  /// Only the history of [uid] is deleted, and only when the player chose it; otherwise it stays retained.
+  Future<void> finishDeletionOf(final String uid, {required final bool deleteHistory}) async {
+    final ownsHistory = await _profile.boundUid() == uid || await _profile.retainedFrom() == uid;
+    if (deleteHistory) {
+      if (ownsHistory) await _clear();
+      if (await _profile.retainedFrom() == uid) await _profile.clearRetained();
+    } else if (ownsHistory) {
+      await _profile.retain(uid);
+    }
+    await _sync.clearAllSyncCheckpoints();
+    await _profile.unbind(uid);
+  }
+
+  /// Retained first: after a crash the history can then be neither imported by nor wiped for another account.
+  Future<void> detachFrom(final String uid) async {
+    await _profile.retain(uid);
+    await _sync.clearAllSyncCheckpoints();
+    await _profile.unbind(uid);
+  }
+
+  /// True when [uid] may only be signed in after the player decides about kept history.
+  ///
+  /// [mayHaveBeenDeleted] guards the history still bound to another account: without it, signing in to [uid] would
+  /// replace the history of a deleted account without asking.
+  Future<bool> needsDecisionBeforeSignIn(
+    final String uid, {
+    required final Future<bool> Function(String boundUid) mayHaveBeenDeleted,
+  }) async {
+    final bound = await _profile.boundUid();
+    if (bound != null && bound != uid && await mayHaveBeenDeleted(bound)) await detachFrom(bound);
+    if (await _profile.retainedFrom() == null) return false;
+    if (!await _history.hasAnyLocalSessions()) {
+      await _release();
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> uploadKeptTo(final String uid) async {
+    await _history.markAllLocalDataForUpload();
+    await _sync.clearAllSyncCheckpoints();
+    // Bound before released: until released, sync stays off and the question returns after a crash.
+    await _profile.bind(uid);
+    await _release();
+  }
+
+  Future<void> discardKept() async {
+    await _clear();
+    await _release();
+  }
+
+  /// Applying twice is harmless, so another tab or launch may finish what a closed one started.
+  Future<void> applyDecision(final String uid, final LocalHistoryDecision decision) async {
+    // History handed over to another account is not this question's to delete.
+    final stillRetained = await _profile.retainedFrom() == uid && await _profile.boundUid() == null;
+    if (decision == LocalHistoryDecision.delete && stillRetained) {
+      await _clear();
+      await _profile.clearRetained();
+    }
+    await _notices.close(uid);
+  }
+
+  /// Whether signing in to [uid] must first ask to replace the local history with the account's cloud data.
+  Future<bool> wouldReplaceWithCloudData(final String uid) async =>
+      await _sync.hasCloudData(uid) && await _history.hasAnyLocalSessions();
+
+  /// Until this succeeds, a sync could upload another account's history into [uid].
+  Future<void> prepareFor(final String uid) async {
+    // Kept history is neither imported nor wiped here; the player decides about it first.
+    if (await _profile.retainedFrom() != null) throw StateError('Kept history has no decision yet');
+    final bound = await _profile.boundUid();
+    if (bound == uid) return;
+    if (bound != null || await _sync.hasCloudData(uid)) {
+      await _clear();
+      await _sync.clearAllSyncCheckpoints();
+      return;
+    }
+    await _sync.clearAllSyncCheckpoints();
+  }
+
+  Future<void> bind(final String uid) => _profile.bind(uid);
+
+  Future<void> _clear() async {
+    await _history.clearLocalData();
+    _useCase.resetSession();
+  }
+
+  Future<void> _release() async {
+    final from = await _profile.retainedFrom();
+    await _profile.clearRetained();
+    if (from != null) await _notices.close(from);
+  }
+}

@@ -7,6 +7,8 @@ import 'package:caesar_puzzle/infrastructure/auth/account_session_monitor.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_failure.dart';
 import 'package:caesar_puzzle/infrastructure/auth/auth_service.dart';
 import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice.dart';
+import 'package:caesar_puzzle/infrastructure/auth/deleted_account_notice_coordinator.dart';
+import 'package:caesar_puzzle/infrastructure/auth/local_history_coordinator.dart';
 import 'package:caesar_puzzle/infrastructure/auth/local_profile_store.dart';
 import 'package:caesar_puzzle/infrastructure/auth/notice_leadership.dart';
 import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
@@ -29,18 +31,30 @@ void main() {
   late MemoryValueStore store;
   late NoticeLeadership leadership;
 
-  AuthCubit cubit() => AuthCubit.withNoticeTimings(
-    auth,
-    history,
-    sync,
-    PuzzleHistoryUseCase(history),
-    runner,
-    LocalProfileStore(store),
-    DeletedAccountNotices(store),
-    session,
-    leadership,
-    noticePollInterval: const Duration(milliseconds: 5),
-  );
+  /// One app instance, or one browser tab: all of them share the storage, the database and the lock.
+  AuthCubit cubit() {
+    final notices = DeletedAccountNotices(store);
+    final localHistory = LocalHistoryCoordinator(
+      history,
+      PuzzleHistoryUseCase(history),
+      sync,
+      LocalProfileStore(store),
+      notices,
+    );
+    return AuthCubit(
+      auth,
+      runner,
+      session,
+      localHistory,
+      DeletedAccountNoticeCoordinator.withPollInterval(
+        notices,
+        leadership,
+        localHistory,
+        runner,
+        const Duration(milliseconds: 5),
+      ),
+    );
+  }
 
   setUp(() {
     store = MemoryValueStore();
@@ -640,7 +654,6 @@ void main() {
     });
 
     group('browser tabs', () {
-      // Two cubits over one storage, database and lock stand for two tabs of one browser profile.
       Future<List<AuthCubit>> twoTabs() async {
         store.values[_bound] = 'u1';
         auth.user = _User('u1');
