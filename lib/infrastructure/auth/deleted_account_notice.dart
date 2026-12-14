@@ -10,15 +10,12 @@ final class DeletedAccountNotice {
 
   final String uid;
 
-  /// Set when answered; cleared with the notice once the decision is applied.
   final LocalHistoryDecision? decision;
 
   /// Dismissed without an answer: tabs opened before this time do not ask again, the next launch does.
   final DateTime? postponedAt;
 }
 
-/// The question about the local history of an account deleted on another device.
-///
 /// Browser tabs of one profile share the local database, so they share one notice. Only the tab holding the
 /// `NoticeLeadership` turn asks and decides. A decision stays stored until it is applied, so the next turn or launch
 /// finishes it after a closed tab.
@@ -50,7 +47,6 @@ final class DeletedAccountNotices {
     return null;
   }
 
-  /// Keeps a notice that already exists for [uid], including its decision.
   Future<void> open(final String uid) async {
     if ((await current())?.uid == uid) return;
     await _write(DeletedAccountNotice(uid: uid));

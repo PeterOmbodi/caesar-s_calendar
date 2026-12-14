@@ -173,8 +173,6 @@ final class AccountDeletionRecovery {
 
   Future<bool> isPendingFor(final String uid) async => (await _marker.read())?.uid == uid;
 
-  /// Resets the local profile of the deleted [uid]; its history is deleted only when the player chose that.
-  ///
   /// Throws [AccountDeletionFailure] with [AccountDeletionFailure.retriedOnLaunch] telling whether the next launch
   /// repeats the cleanup.
   Future<void> finishLocally(
@@ -215,7 +213,6 @@ final class AccountDeletionFlow {
   final AccountDeletionMarker marker;
 
   /// [deleteLocalHistory] is recorded before any irreversible step, so a relaunch after a crash follows it.
-  /// [expectedUid] is the account the player confirmed the deletion for.
   Future<void> run({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     final uid = steps.currentUid;
     if (uid == null) throw const AuthUnavailableFailure('No signed-in user to delete');
@@ -261,8 +258,14 @@ final class AccountDeletionFlow {
   /// Before [stage]. Once cloud data is deleted, the player is told that and asked to delete the account again.
   void _ensureSameUser(final String uid, final AccountDeletionStage stage) {
     if (steps.currentUid == uid) return;
-    if (stage.index <= AccountDeletionStage.cloudCleanup.index) throw const AccountDeletionWrongUserFailure();
-    throw AccountDeletionFailure(stage, cause: StateError('Another account was signed in during the deletion'));
+    switch (stage) {
+      case AccountDeletionStage.reauthentication ||
+          AccountDeletionStage.preparation ||
+          AccountDeletionStage.cloudCleanup:
+        throw const AccountDeletionWrongUserFailure();
+      case AccountDeletionStage.appleRevoke || AccountDeletionStage.authDeletion || AccountDeletionStage.localCleanup:
+        throw AccountDeletionFailure(stage, cause: StateError('Another account was signed in during the deletion'));
+    }
   }
 
   static String _requireAppleCode(final AccountReauthentication confirmed) {

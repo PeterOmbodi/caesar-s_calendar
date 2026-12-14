@@ -771,6 +771,91 @@ void main() {
     await authCubit.close();
   });
 
+  group('a question left open while another tab signed in to another account', () {
+    Future<AuthCubit> askedToReplace() async {
+      sync.cloudData = true;
+      final authCubit = cubit();
+      await pumpEventQueue();
+      await authCubit.signInWithGoogle();
+      expect(authCubit.state.cloudReplaceFor, 'u1');
+      return authCubit;
+    }
+
+    void otherTabSignsIn(final String uid) {
+      auth.user = _User(uid);
+      store.values[_bound] = uid;
+    }
+
+    test("confirming the replacement for the old account keeps the new account's history", () async {
+      final authCubit = await askedToReplace();
+      otherTabSignsIn('u2');
+
+      await authCubit.confirmCloudReplace();
+
+      expect(history.clearCount, 0);
+      expect(store.values[_bound], 'u2');
+      expect(auth.user?.uid, 'u2');
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
+    test('canceling the replacement for the old account does not sign the new one out', () async {
+      final authCubit = await askedToReplace();
+      otherTabSignsIn('u2');
+
+      await authCubit.cancelCloudReplace();
+
+      expect(auth.signOutCount, 0);
+      expect(auth.user?.uid, 'u2');
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
+    test('canceling the kept-history question for the old account does not sign the new one out', () async {
+      store.values[_retained] = 'u0';
+      auth.signInUid = 'u2';
+      final authCubit = cubit();
+      await pumpEventQueue();
+      await authCubit.signInWithGoogle();
+      otherTabSignsIn('u3');
+
+      await authCubit.cancelRetainedHistory();
+
+      expect(auth.signOutCount, 0);
+      expect(auth.user?.uid, 'u3');
+      expect(store.values[_retained], 'u0');
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
+    test('the switch itself closes the question and lets sync run again', () async {
+      final authCubit = await askedToReplace();
+      expect(runner.paused, isTrue);
+
+      otherTabSignsIn('u2');
+      auth.emitUser();
+      await pumpEventQueue();
+
+      expect(authCubit.state.prompt, isNull);
+      expect(runner.paused, isFalse);
+      await authCubit.close();
+    });
+
+    test('a switch while preparing the history for the old account clears and binds nothing', () async {
+      final authCubit = await askedToReplace();
+      sync.onHasCloudData = () => otherTabSignsIn('u2');
+
+      await authCubit.confirmCloudReplace();
+
+      expect(history.clearCount, 0);
+      expect(store.values[_bound], 'u2');
+      expect(auth.signOutCount, 0);
+      expect(runner.exclusiveSyncs, 0);
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+  });
+
   group('session ended without proof of deletion', () {
     test('signs out, keeps history and binding, and offers to sign in again', () async {
       final authCubit = await signedIn();
@@ -919,9 +1004,12 @@ class _Sync implements SyncService {
   Object? hasCloudDataError;
   int checkpointResets = 0;
 
+  void Function()? onHasCloudData;
+
   @override
   Future<bool> hasCloudData(final String uid) async {
     if (hasCloudDataError case final error?) throw error;
+    onHasCloudData?.call();
     return cloudData;
   }
 

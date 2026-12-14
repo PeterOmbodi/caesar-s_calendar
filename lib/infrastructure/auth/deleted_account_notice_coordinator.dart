@@ -7,8 +7,6 @@ import 'package:caesar_puzzle/infrastructure/sync/sync_runner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
-/// Asks this tab's player about the history of an account deleted on another device, when it is this tab's turn.
-///
 /// One instance per app instance: it holds this tab's turn, its launch time and the polling of the open question.
 @injectable
 class DeletedAccountNoticeCoordinator {
@@ -44,7 +42,6 @@ class DeletedAccountNoticeCoordinator {
   Completer<void>? _turn;
   bool _disposed = false;
 
-  /// The account asked about in this tab, or null when no question is shown.
   Stream<String?> get asked => _asked.stream;
 
   bool isHandling(final String uid) => _current == uid || _waitingFor == uid;
@@ -56,7 +53,6 @@ class DeletedAccountNoticeCoordinator {
     if ((await _notices.current())?.uid case final uid?) ask(uid);
   }
 
-  /// Waits for this tab's turn, so that one tab of the browser asks at a time.
   void ask(final String uid) {
     if (_waitingFor == uid) return;
     _waitingFor = uid;

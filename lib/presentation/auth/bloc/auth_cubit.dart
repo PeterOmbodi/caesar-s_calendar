@@ -112,22 +112,9 @@ class AuthCubit extends Cubit<AuthState> {
     });
   }
 
-  Future<void> confirmCloudReplace() async {
-    final uid = _cloudReplaceFor;
-    if (uid == null) return;
-    _cloudReplaceFor = null;
-    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
-    await _guarded(() => _runWithSyncPaused(() => _completeSignedInUserTransition(uid)));
-  }
+  Future<void> confirmCloudReplace() => _answerCloudReplace(_completeSignedInUserTransition);
 
-  Future<void> cancelCloudReplace() async {
-    _cloudReplaceFor = null;
-    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
-    await _guarded(() async {
-      await _runWithSyncPaused(_signOutLocally);
-      emit(state.copyWith(user: null, isLoading: false, failure: null));
-    });
-  }
+  Future<void> cancelCloudReplace() => _answerCloudReplace((_) => _cancelSignIn());
 
   Future<void> uploadRetainedHistory() => _answerRetainedHistory((final uid) async {
     await _history.uploadKeptTo(uid);
@@ -139,16 +126,8 @@ class AuthCubit extends Cubit<AuthState> {
     await _completeSignedInUserTransition(uid);
   });
 
-  Future<void> cancelRetainedHistory() async {
-    _retainedHistoryFor = null;
-    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
-    await _guarded(() async {
-      await _runWithSyncPaused(_signOutLocally);
-      emit(state.copyWith(user: null, isLoading: false, failure: null));
-    });
-  }
+  Future<void> cancelRetainedHistory() => _answerRetainedHistory((_) => _cancelSignIn());
 
-  /// Cloud data is always deleted; the history on this device only when [deleteLocalHistory] is set.
   Future<void> deleteAccount({final bool deleteLocalHistory = false, final String? expectedUid}) async {
     emit(state.copyWith(isLoading: true, failure: null));
     try {
@@ -189,7 +168,6 @@ class AuthCubit extends Cubit<AuthState> {
     await _guarded(() => _runWithSyncPaused(() async => _handleAuthResult(await provider())));
   }
 
-  /// Every action ends its loading, also when it fails.
   Future<void> _guarded(final Future<void> Function() action) async {
     try {
       await action();
@@ -198,11 +176,23 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Changes nothing when another account was signed in while the question was open.
+  Future<void> _answerCloudReplace(final Future<void> Function(String uid) answer) async {
+    final uid = _cloudReplaceFor;
+    if (uid == null) return;
+    _cloudReplaceFor = null;
+    await _answerFor(uid, answer);
+  }
+
   Future<void> _answerRetainedHistory(final Future<void> Function(String uid) answer) async {
     final uid = _retainedHistoryFor;
     if (uid == null) return;
     _retainedHistoryFor = null;
+    await _answerFor(uid, answer);
+  }
+
+  /// Another tab may have signed in to another account while the question was open: then nothing changes, so the
+  /// answer can neither clear that account's history nor sign it out.
+  Future<void> _answerFor(final String uid, final Future<void> Function(String uid) answer) async {
     emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
     await _guarded(() async {
       await _runWithSyncPaused(() async {
@@ -210,6 +200,19 @@ class AuthCubit extends Cubit<AuthState> {
       });
       emit(state.copyWith(isLoading: false));
     });
+  }
+
+  Future<void> _cancelSignIn() async {
+    await _signOutLocally();
+    emit(state.copyWith(user: null, failure: null));
+  }
+
+  /// Questions of a session that is gone would act on whoever is signed in now.
+  bool _dropPromptsNotFor(final String? uid) {
+    final stale = (_cloudReplaceFor ?? uid) != uid || (_retainedHistoryFor ?? uid) != uid;
+    if (_cloudReplaceFor != uid) _cloudReplaceFor = null;
+    if (_retainedHistoryFor != uid) _retainedHistoryFor = null;
+    return stale;
   }
 
   Future<void> _answerDeletedAccount(final LocalHistoryDecision decision) async {
@@ -340,8 +343,11 @@ class AuthCubit extends Cubit<AuthState> {
   void _onUserChanged(final User? user) {
     final previous = _lastUid;
     _lastUid = user?.uid;
+    final dropped = _dropPromptsNotFor(user?.uid);
     // A reauthentication also refreshes the token, mid-operation; the operation itself ends the loading.
-    emit(state.copyWith(user: user));
+    emit(state.copyWith(user: user, prompt: _prompt));
+    // The dropped question held sync paused.
+    if (dropped) _syncRunner.resume(requestImmediateSync: false);
     if (user != null || previous == null) return;
     if (_expectedSignOutUid == previous) {
       _expectedSignOutUid = null;
@@ -383,11 +389,17 @@ class AuthCubit extends Cubit<AuthState> {
   /// Until local data is prepared for [uid], a sync could upload another profile's data into it, so a failure there
   /// signs out.
   Future<void> _completeSignedInUserTransition(final String uid) async {
+    bool stillSignedIn() => _auth.currentUser?.uid == uid;
+    final bool prepared;
     try {
-      await _history.prepareFor(uid);
+      prepared = await _history.prepareFor(uid, stillSignedIn: stillSignedIn);
     } catch (_) {
       await _signOutLocally();
       rethrow;
+    }
+    if (!prepared || !stillSignedIn()) {
+      emit(state.copyWith(isLoading: false));
+      return;
     }
     await _history.bind(uid);
     await _syncRunner.runExclusiveSync();

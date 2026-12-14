@@ -142,7 +142,8 @@ void main() {
     test('offline, the work waits for a retry instead of failing', () async {
       final delays = SyncRunner.retryDelays;
       addTearDown(() => SyncRunner.retryDelays = delays);
-      SyncRunner.retryDelays = const [Duration(milliseconds: 5)];
+      // Long enough that the checks below run before the retry.
+      SyncRunner.retryDelays = const [Duration(milliseconds: 200)];
       session.results = [const SessionUnverified()];
 
       runner.requestSync();
@@ -150,7 +151,7 @@ void main() {
       expect(sync.syncCount, 0);
       expect(status.state.lastError, isNull, reason: 'offline play is not an error');
 
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
       expect(sync.syncCount, 1);
     });
 

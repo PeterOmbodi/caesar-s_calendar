@@ -39,8 +39,6 @@ final class SharedPreferencesValueStore implements SharedValueStore {
   }
 }
 
-/// Which account the local game history belongs to.
-///
 /// Sync runs only for the bound UID. History kept after its account was deleted stays retained until the player
 /// uploads it to another account or deletes it, so it is never imported or wiped on its own.
 @lazySingleton

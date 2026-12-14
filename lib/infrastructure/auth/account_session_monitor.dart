@@ -17,7 +17,6 @@ final class SessionAbsent extends SessionCheck {
   const SessionAbsent();
 }
 
-/// The server could not be asked; offline play continues and cloud writes wait.
 final class SessionUnverified extends SessionCheck {
   const SessionUnverified();
 }
@@ -36,8 +35,6 @@ final class SessionEnded extends SessionCheck {
   final String uid;
 }
 
-/// Checks that the signed-in session still belongs to an existing account.
-///
 /// Only Firebase's user-not-found counts as deletion. A missing `users` document, a null user, permission-denied, an
 /// expired token, a disabled account, a sign-out, a network error or the deletion record do not: the record is
 /// written when a deletion starts, which may still fail and leave the account in place.
@@ -56,7 +53,6 @@ class AccountSessionMonitor {
   String? _validUid;
   DateTime? _validAt;
 
-  /// [SessionAccountDeleted] and [SessionEnded] results, for the auth state to end the session.
   Stream<SessionCheck> get endings => _endings.stream;
 
   /// Concurrent calls for one UID share one check. [expectedUid] is the account the caller works for: if the SDK

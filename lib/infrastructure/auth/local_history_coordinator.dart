@@ -26,7 +26,6 @@ class LocalHistoryCoordinator {
     if (await _profile.retainedFrom() == null) await _profile.bind(uid);
   }
 
-  /// Only the history of [uid] is deleted, and only when the player chose it; otherwise it stays retained.
   Future<void> finishDeletionOf(final String uid, {required final bool deleteHistory}) async {
     final ownsHistory = await _profile.boundUid() == uid || await _profile.retainedFrom() == uid;
     if (deleteHistory) {
@@ -46,8 +45,6 @@ class LocalHistoryCoordinator {
     await _profile.unbind(uid);
   }
 
-  /// True when [uid] may only be signed in after the player decides about kept history.
-  ///
   /// [mayHaveBeenDeleted] guards the history still bound to another account: without it, signing in to [uid] would
   /// replace the history of a deleted account without asking.
   Future<bool> needsDecisionBeforeSignIn(
@@ -88,22 +85,21 @@ class LocalHistoryCoordinator {
     await _notices.close(uid);
   }
 
-  /// Whether signing in to [uid] must first ask to replace the local history with the account's cloud data.
   Future<bool> wouldReplaceWithCloudData(final String uid) async =>
       await _sync.hasCloudData(uid) && await _history.hasAnyLocalSessions();
 
-  /// Until this succeeds, a sync could upload another account's history into [uid].
-  Future<void> prepareFor(final String uid) async {
+  /// Until this succeeds, a sync could upload another account's history into [uid]. False, with nothing changed,
+  /// when [uid] is no longer signed in by the time the history would be cleared: it may belong to the new account.
+  Future<bool> prepareFor(final String uid, {required final bool Function() stillSignedIn}) async {
     // Kept history is neither imported nor wiped here; the player decides about it first.
     if (await _profile.retainedFrom() != null) throw StateError('Kept history has no decision yet');
     final bound = await _profile.boundUid();
-    if (bound == uid) return;
-    if (bound != null || await _sync.hasCloudData(uid)) {
-      await _clear();
-      await _sync.clearAllSyncCheckpoints();
-      return;
-    }
+    if (bound == uid) return true;
+    final replace = bound != null || await _sync.hasCloudData(uid);
+    if (!stillSignedIn()) return false;
+    if (replace) await _clear();
     await _sync.clearAllSyncCheckpoints();
+    return true;
   }
 
   Future<void> bind(final String uid) => _profile.bind(uid);

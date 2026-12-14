@@ -139,8 +139,6 @@ class SyncRunner {
     }
   }
 
-  /// An interrupted deletion of [uid], local history that belongs to no account or another one, or history kept
-  /// from a deleted account that the player has not yet decided about.
   Future<bool> _isBlocked(final String uid) async =>
       await _auth.isSyncBlockedByAccountDeletion() ||
       await _profile.boundUid() != uid ||
