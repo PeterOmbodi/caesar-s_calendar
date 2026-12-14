@@ -30,37 +30,6 @@ class AccountSection extends StatefulWidget {
 }
 
 class _AccountSectionState extends State<AccountSection> {
-  @override
-  void didUpdateWidget(covariant final AccountSection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final previous = oldWidget.auth.pendingCloudReplace;
-    final current = widget.auth.pendingCloudReplace;
-    if (current != null && previous != current) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _showCloudReplaceDialog();
-      });
-    }
-  }
-
-  Future<void> _showCloudReplaceDialog() async {
-    final cubit = context.read<AuthCubit>();
-    final shouldContinue = await ConfirmDialog.show(
-      context,
-      title: S.current.accountCloudReplaceTitle,
-      message: S.current.accountCloudReplaceMessage,
-      cancelLabel: S.current.accountCloudReplaceCancel,
-      confirmLabel: S.current.accountCloudReplaceContinue,
-      isDefault: true,
-    );
-    if (!mounted) return;
-    if (shouldContinue) {
-      await cubit.confirmCloudReplace();
-      return;
-    }
-    await cubit.cancelCloudReplace();
-  }
-
   Future<void> _setLeaderboardVisibility(final bool enabled) async {
     final cubit = context.read<PublicProfileCubit>();
     if (!enabled) {

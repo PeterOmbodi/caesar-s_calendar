@@ -1,18 +1,19 @@
 part of 'auth_cubit.dart';
 
+/// A question to the player. Only one is shown at a time, in the order of [AuthCubit].
 @freezed
-abstract class PendingCloudReplaceRequest with _$PendingCloudReplaceRequest {
-  const factory PendingCloudReplaceRequest({
-    required final String uid,
-  }) = _PendingCloudReplaceRequest;
-}
+sealed class AuthPrompt with _$AuthPrompt {
+  /// Signing in to [uid] would replace the local history with the account's cloud data.
+  const factory AuthPrompt.cloudReplace({required final String uid}) = CloudReplacePrompt;
 
-/// Signed in as [uid] while this device keeps the history of a deleted account; sync waits for the player.
-@freezed
-abstract class RetainedHistoryRequest with _$RetainedHistoryRequest {
-  const factory RetainedHistoryRequest({
-    required final String uid,
-  }) = _RetainedHistoryRequest;
+  /// Signed in as [uid] while this device keeps the history of a previous account; sync waits for the player.
+  const factory AuthPrompt.retainedHistory({required final String uid}) = RetainedHistoryPrompt;
+
+  /// Deleted on another device: asks whether to keep the history on this one.
+  const factory AuthPrompt.accountDeleted({required final String uid}) = AccountDeletedPrompt;
+
+  /// Signed out without proof that the account was deleted: offers to sign in again.
+  const factory AuthPrompt.sessionEnded({required final String uid}) = SessionEndedPrompt;
 }
 
 @freezed
@@ -22,14 +23,7 @@ abstract class AuthState with _$AuthState {
     final User? user,
     required final bool isLoading,
     final AuthFailure? failure,
-    final PendingCloudReplaceRequest? pendingCloudReplace,
-    final RetainedHistoryRequest? pendingRetainedHistory,
-
-    /// Deleted on another device: asks whether to keep the history on this one.
-    final String? deletedAccountUid,
-
-    /// Signed out without proof that the account was deleted: offers to sign in again.
-    final String? endedSessionUid,
+    final AuthPrompt? prompt,
   }) = _AuthState;
 
   const AuthState._();

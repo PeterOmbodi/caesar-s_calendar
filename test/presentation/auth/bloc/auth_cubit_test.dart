@@ -97,7 +97,7 @@ void main() {
 
     await authCubit.signInWithGoogle();
 
-    expect(authCubit.state.pendingCloudReplace, isNotNull);
+    expect(authCubit.state.cloudReplaceFor, isNotNull);
     expect(runner.paused, isTrue);
 
     await authCubit.cancelCloudReplace();
@@ -139,7 +139,7 @@ void main() {
 
     expect(history.clearCount, 1);
     expect(store.values[_bound], 'u1');
-    expect(authCubit.state.pendingRetainedHistory, isNull);
+    expect(authCubit.state.retainedFor, isNull);
     await authCubit.close();
   });
 
@@ -413,8 +413,8 @@ void main() {
 
         await authCubit.signInWithApple();
 
-        expect(authCubit.state.pendingRetainedHistory?.uid, 'u2');
-        expect(authCubit.state.pendingCloudReplace, isNull);
+        expect(authCubit.state.retainedFor, 'u2');
+        expect(authCubit.state.cloudReplaceFor, isNull);
         expect(runner.exclusiveSyncs, 0);
         expect(runner.paused, isTrue);
         expect(history.clearCount, 0);
@@ -493,7 +493,7 @@ void main() {
       final authCubit = cubit();
       await pumpEventQueue();
 
-      expect(authCubit.state.pendingRetainedHistory?.uid, 'u2');
+      expect(authCubit.state.retainedFor, 'u2');
       expect(runner.exclusiveSyncs, 0);
       expect(history.clearCount, 0);
       await authCubit.close();
@@ -505,7 +505,7 @@ void main() {
 
       await authCubit.signInWithGoogle();
 
-      expect(authCubit.state.pendingRetainedHistory, isNull);
+      expect(authCubit.state.retainedFor, isNull);
       expect(store.values[_retained], isNull);
       expect(runner.exclusiveSyncs, 1);
       await authCubit.close();
@@ -522,7 +522,7 @@ void main() {
       await authCubit.signInWithGoogle();
 
       expect(history.clearCount, 0, reason: 'the old binding would otherwise wipe it');
-      expect(authCubit.state.pendingRetainedHistory?.uid, 'u2');
+      expect(authCubit.state.retainedFor, 'u2');
       expect(store.values[_retained], 'u0');
       await authCubit.close();
     });
@@ -536,7 +536,7 @@ void main() {
       await pumpEventQueue();
 
       expect(authCubit.state.user, isNull);
-      expect(authCubit.state.deletedAccountUid, 'u1');
+      expect(authCubit.state.deletedFor, 'u1');
       expect(auth.signOutCount, 1);
       expect(history.clearCount, 0);
       expect(store.values[_bound], isNull);
@@ -552,7 +552,7 @@ void main() {
 
       await authCubit.keepDeletedAccountHistory();
 
-      expect(authCubit.state.deletedAccountUid, isNull);
+      expect(authCubit.state.deletedFor, isNull);
       expect(history.clearCount, 0);
       expect(store.values[_retained], 'u1');
       expect(store.values, isNot(contains('deleted_account_notice')));
@@ -585,7 +585,7 @@ void main() {
       await pumpEventQueue();
 
       expect(history.clearCount, 0);
-      expect(relaunched.state.deletedAccountUid, 'u1');
+      expect(relaunched.state.deletedFor, 'u1');
       await relaunched.close();
     });
 
@@ -600,7 +600,7 @@ void main() {
       await pumpEventQueue();
 
       expect(auth.signOutCount, 1);
-      expect(states.where((final s) => s.deletedAccountUid == 'u1').length, greaterThanOrEqualTo(1));
+      expect(states.where((final s) => s.deletedFor == 'u1').length, greaterThanOrEqualTo(1));
       authCubit.postponeDeletedAccountDecision();
       session.end(const SessionAccountDeleted('u1'));
       await pumpEventQueue();
@@ -616,7 +616,7 @@ void main() {
       await pumpEventQueue();
 
       expect(authCubit.state.user?.uid, 'u2');
-      expect(authCubit.state.deletedAccountUid, isNull);
+      expect(authCubit.state.deletedFor, isNull);
       expect(store.values[_bound], 'u2');
       await authCubit.close();
     });
@@ -625,7 +625,7 @@ void main() {
       final authCubit = await signedIn();
       session.end(const SessionAccountDeleted('u1'));
       await pumpEventQueue();
-      final question = authCubit.state.deletedAccountUid;
+      final question = authCubit.state.deletedFor;
       authCubit.postponeDeletedAccountDecision();
 
       auth.signInUid = 'u2';
@@ -647,7 +647,7 @@ void main() {
       session.end(const SessionAccountDeleted('u1'));
       await pumpEventQueue();
 
-      expect(authCubit.state.deletedAccountUid, isNull);
+      expect(authCubit.state.deletedFor, isNull);
       expect(authCubit.state.user, isNull);
       expect(history.clearCount, 0);
       await authCubit.close();
@@ -665,7 +665,7 @@ void main() {
       }
 
       Iterable<AuthCubit> asking(final List<AuthCubit> tabs) =>
-          tabs.where((final t) => !t.isClosed && t.state.deletedAccountUid == 'u1');
+          tabs.where((final t) => !t.isClosed && t.state.deletedFor == 'u1');
 
       Future<void> closeAll(final List<AuthCubit> tabs) async {
         for (final tab in tabs) {
@@ -740,7 +740,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 1));
         final relaunched = cubit();
         await pumpEventQueue();
-        expect(relaunched.state.deletedAccountUid, 'u1');
+        expect(relaunched.state.deletedFor, 'u1');
         await relaunched.close();
       });
 
@@ -756,6 +756,21 @@ void main() {
     });
   });
 
+  test('a sign-in question takes priority over the deletion notice, which returns after it', () async {
+    final authCubit = await signedIn();
+    session.end(const SessionAccountDeleted('u1'));
+    await pumpEventQueue();
+    expect(authCubit.state.prompt, const AuthPrompt.accountDeleted(uid: 'u1'));
+
+    auth.signInUid = 'u2';
+    await authCubit.signInWithGoogle();
+    expect(authCubit.state.prompt, const AuthPrompt.retainedHistory(uid: 'u2'));
+
+    await authCubit.cancelRetainedHistory();
+    expect(authCubit.state.prompt, const AuthPrompt.accountDeleted(uid: 'u1'));
+    await authCubit.close();
+  });
+
   group('session ended without proof of deletion', () {
     test('signs out, keeps history and binding, and offers to sign in again', () async {
       final authCubit = await signedIn();
@@ -764,8 +779,8 @@ void main() {
       await pumpEventQueue();
 
       expect(authCubit.state.user, isNull);
-      expect(authCubit.state.endedSessionUid, 'u1');
-      expect(authCubit.state.deletedAccountUid, isNull);
+      expect(authCubit.state.endedFor, 'u1');
+      expect(authCubit.state.deletedFor, isNull);
       expect(history.clearCount, 0);
       expect(store.values[_bound], 'u1');
       expect(store.values[_retained], isNull);
@@ -1017,4 +1032,26 @@ class _MemoryMarker implements AccountDeletionMarker {
   Future<void> clear() async {
     progress = null;
   }
+}
+
+extension on AuthState {
+  String? get cloudReplaceFor => switch (prompt) {
+    CloudReplacePrompt(:final uid) => uid,
+    _ => null,
+  };
+
+  String? get retainedFor => switch (prompt) {
+    RetainedHistoryPrompt(:final uid) => uid,
+    _ => null,
+  };
+
+  String? get deletedFor => switch (prompt) {
+    AccountDeletedPrompt(:final uid) => uid,
+    _ => null,
+  };
+
+  String? get endedFor => switch (prompt) {
+    SessionEndedPrompt(:final uid) => uid,
+    _ => null,
+  };
 }

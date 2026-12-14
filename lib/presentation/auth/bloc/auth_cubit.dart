@@ -35,10 +35,24 @@ class AuthCubit extends Cubit<AuthState> {
   String? _lastUid;
   String? _handlingDeletionOf;
 
+  String? _retainedHistoryFor;
+  String? _cloudReplaceFor;
+  String? _deletedAccountUid;
+  String? _endedSessionOf;
+
   /// A sign-out this cubit started, so its auth event is not mistaken for a lost session.
   String? _expectedSignOutUid;
 
   bool get canRevokeAppleAccess => _auth.canRevokeAppleAccess;
+
+  /// Sign-in questions first, as the player is waiting on them; then the deletion notice; the plain sign-out last.
+  AuthPrompt? get _prompt {
+    if (_retainedHistoryFor case final uid?) return AuthPrompt.retainedHistory(uid: uid);
+    if (_cloudReplaceFor case final uid?) return AuthPrompt.cloudReplace(uid: uid);
+    if (_deletedAccountUid case final uid?) return AuthPrompt.accountDeleted(uid: uid);
+    if (_endedSessionOf case final uid?) return AuthPrompt.sessionEnded(uid: uid);
+    return null;
+  }
 
   Future<void> _init() async {
     if (!_auth.isAvailable) {
@@ -51,7 +65,10 @@ class AuthCubit extends Cubit<AuthState> {
       onError: (final Object e, _) => emit(state.copyWith(isLoading: false, failure: AuthFailure.from(e))),
     );
     _endings = _session.endings.listen((final check) => unawaited(_onSessionEnded(check)));
-    _asked = _deletedAccount.asked.listen((final uid) => emit(state.copyWith(deletedAccountUid: uid)));
+    _asked = _deletedAccount.asked.listen((final uid) {
+      _deletedAccountUid = uid;
+      emit(state.copyWith(prompt: _prompt));
+    });
     final currentUser = _auth.currentUser;
     _lastUid = currentUser?.uid;
     try {
@@ -83,7 +100,9 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> signOut() async {
     final previousUid = _auth.currentUser?.uid;
-    emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null, pendingRetainedHistory: null));
+    _cloudReplaceFor = null;
+    _retainedHistoryFor = null;
+    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
     await _guarded(() async {
       await _runWithSyncPaused(() async {
         if (previousUid != null) await _history.keepBoundAfterSignOut(previousUid);
@@ -94,14 +113,16 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> confirmCloudReplace() async {
-    final request = state.pendingCloudReplace;
-    if (request == null) return;
-    emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
-    await _guarded(() => _runWithSyncPaused(() => _completeSignedInUserTransition(request.uid)));
+    final uid = _cloudReplaceFor;
+    if (uid == null) return;
+    _cloudReplaceFor = null;
+    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
+    await _guarded(() => _runWithSyncPaused(() => _completeSignedInUserTransition(uid)));
   }
 
   Future<void> cancelCloudReplace() async {
-    emit(state.copyWith(isLoading: true, failure: null, pendingCloudReplace: null));
+    _cloudReplaceFor = null;
+    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
     await _guarded(() async {
       await _runWithSyncPaused(_signOutLocally);
       emit(state.copyWith(user: null, isLoading: false, failure: null));
@@ -119,7 +140,8 @@ class AuthCubit extends Cubit<AuthState> {
   });
 
   Future<void> cancelRetainedHistory() async {
-    emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
+    _retainedHistoryFor = null;
+    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
     await _guarded(() async {
       await _runWithSyncPaused(_signOutLocally);
       emit(state.copyWith(user: null, isLoading: false, failure: null));
@@ -156,10 +178,14 @@ class AuthCubit extends Cubit<AuthState> {
 
   void postponeDeletedAccountDecision() => unawaited(_deletedAccount.postpone());
 
-  void dismissEndedSession() => emit(state.copyWith(endedSessionUid: null));
+  void dismissEndedSession() {
+    _endedSessionOf = null;
+    emit(state.copyWith(prompt: _prompt));
+  }
 
   Future<void> _signIn(final Future<Either<AuthFailure, UserCredential>> Function() provider) async {
-    emit(state.copyWith(isLoading: true, failure: null, endedSessionUid: null));
+    _endedSessionOf = null;
+    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
     await _guarded(() => _runWithSyncPaused(() async => _handleAuthResult(await provider())));
   }
 
@@ -174,19 +200,20 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// Changes nothing when another account was signed in while the question was open.
   Future<void> _answerRetainedHistory(final Future<void> Function(String uid) answer) async {
-    final request = state.pendingRetainedHistory;
-    if (request == null) return;
-    emit(state.copyWith(isLoading: true, failure: null, pendingRetainedHistory: null));
+    final uid = _retainedHistoryFor;
+    if (uid == null) return;
+    _retainedHistoryFor = null;
+    emit(state.copyWith(isLoading: true, failure: null, prompt: _prompt));
     await _guarded(() async {
       await _runWithSyncPaused(() async {
-        if (_auth.currentUser?.uid == request.uid) await answer(request.uid);
+        if (_auth.currentUser?.uid == uid) await answer(uid);
       });
       emit(state.copyWith(isLoading: false));
     });
   }
 
   Future<void> _answerDeletedAccount(final LocalHistoryDecision decision) async {
-    if (state.deletedAccountUid == null) return;
+    if (_deletedAccountUid == null) return;
     emit(state.copyWith(isLoading: true, failure: null));
     await _guarded(() async {
       await _deletedAccount.answer(decision);
@@ -225,7 +252,8 @@ class AuthCubit extends Cubit<AuthState> {
   Future<bool> _askAboutRetainedHistory(final String uid) async {
     final needed = await _history.needsDecisionBeforeSignIn(uid, mayHaveBeenDeleted: _mayHaveBeenDeleted);
     if (needed) {
-      emit(state.copyWith(isLoading: false, failure: null, pendingRetainedHistory: RetainedHistoryRequest(uid: uid)));
+      _retainedHistoryFor = uid;
+      emit(state.copyWith(isLoading: false, failure: null, prompt: _prompt));
     }
     return needed;
   }
@@ -276,16 +304,10 @@ class AuthCubit extends Cubit<AuthState> {
       if (_auth.currentUser?.uid == uid) await _signOutLocally();
       _session.forget();
     });
-    emit(
-      state.copyWith(
-        user: _auth.currentUser,
-        isLoading: false,
-        failure: null,
-        pendingCloudReplace: null,
-        pendingRetainedHistory: null,
-        endedSessionUid: null,
-      ),
-    );
+    _cloudReplaceFor = null;
+    _retainedHistoryFor = null;
+    _endedSessionOf = null;
+    emit(state.copyWith(user: _auth.currentUser, isLoading: false, failure: null, prompt: _prompt));
     _deletedAccount.ask(uid);
   }
 
@@ -294,7 +316,8 @@ class AuthCubit extends Cubit<AuthState> {
     if (await _auth.isAccountDeletionPendingFor(uid)) return;
     if (_auth.currentUser?.uid == uid) await _runWithSyncPaused(_signOutLocally);
     if (_auth.currentUser != null) return;
-    emit(state.copyWith(user: null, isLoading: false, endedSessionUid: uid));
+    _endedSessionOf = uid;
+    emit(state.copyWith(user: null, isLoading: false, prompt: _prompt));
   }
 
   Future<void> _signOutLocally() async {
@@ -308,7 +331,7 @@ class AuthCubit extends Cubit<AuthState> {
     try {
       await action();
     } finally {
-      if (state.pendingCloudReplace == null && state.pendingRetainedHistory == null) {
+      if (_cloudReplaceFor == null && _retainedHistoryFor == null) {
         _syncRunner.resume(requestImmediateSync: false);
       }
     }
@@ -348,9 +371,8 @@ class AuthCubit extends Cubit<AuthState> {
           rethrow;
         }
         if (replacesLocal) {
-          emit(
-            state.copyWith(isLoading: false, failure: null, pendingCloudReplace: PendingCloudReplaceRequest(uid: uid)),
-          );
+          _cloudReplaceFor = uid;
+          emit(state.copyWith(isLoading: false, failure: null, prompt: _prompt));
           return;
         }
         await _completeSignedInUserTransition(uid);
@@ -370,11 +392,12 @@ class AuthCubit extends Cubit<AuthState> {
     await _history.bind(uid);
     await _syncRunner.runExclusiveSync();
     final deletionPending = await _auth.isAccountDeletionPendingFor(uid);
+    _cloudReplaceFor = null;
     emit(
       state.copyWith(
         isLoading: false,
         failure: deletionPending ? const AccountDeletionIncompleteFailure() : null,
-        pendingCloudReplace: null,
+        prompt: _prompt,
       ),
     );
   }

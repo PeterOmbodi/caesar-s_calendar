@@ -38,7 +38,7 @@ void main() {
       testWidgets('asks once and keeps the history on ${platform.name}', (final tester) async {
         await pumpApp(tester, platform: platform);
 
-        cubit.push(cubit.state.copyWith(deletedAccountUid: 'u1'));
+        cubit.ask(const AuthPrompt.accountDeleted(uid: 'u1'));
         await tester.pumpAndSettle();
         cubit.push(cubit.state.copyWith(isLoading: true));
         await tester.pumpAndSettle();
@@ -55,7 +55,7 @@ void main() {
 
     testWidgets('deleting the local history is an explicit choice', (final tester) async {
       await pumpApp(tester);
-      cubit.push(cubit.state.copyWith(deletedAccountUid: 'u1'));
+      cubit.ask(const AuthPrompt.accountDeleted(uid: 'u1'));
       await tester.pumpAndSettle();
 
       await tapText(tester, S.current.accountDeletedDeleteLocal);
@@ -65,7 +65,7 @@ void main() {
 
     testWidgets('dismissing postpones the question without deleting anything', (final tester) async {
       await pumpApp(tester);
-      cubit.push(cubit.state.copyWith(deletedAccountUid: 'u1'));
+      cubit.ask(const AuthPrompt.accountDeleted(uid: 'u1'));
       await tester.pumpAndSettle();
 
       await tester.tapAt(const Offset(5, 5));
@@ -76,10 +76,10 @@ void main() {
 
     testWidgets('closes without a decision once settled in another tab or by another sign-in', (final tester) async {
       await pumpApp(tester);
-      cubit.push(cubit.state.copyWith(deletedAccountUid: 'u1'));
+      cubit.ask(const AuthPrompt.accountDeleted(uid: 'u1'));
       await tester.pumpAndSettle();
 
-      cubit.push(cubit.state.copyWith(deletedAccountUid: null));
+      cubit.ask(null);
       await tester.pumpAndSettle();
 
       expect(find.text(S.current.accountDeletedTitle), findsNothing);
@@ -87,7 +87,7 @@ void main() {
     });
   });
 
-  group('history kept from a deleted account at sign-in', () {
+  group('history of a previous account at sign-in', () {
     for (final (label, call) in [
       (() => S.current.accountRetainedHistoryUpload, 'upload'),
       (() => S.current.accountRetainedHistoryDelete, 'discard'),
@@ -95,7 +95,7 @@ void main() {
     ]) {
       testWidgets('$call', (final tester) async {
         await pumpApp(tester);
-        cubit.push(cubit.state.copyWith(pendingRetainedHistory: const RetainedHistoryRequest(uid: 'u2')));
+        cubit.ask(const AuthPrompt.retainedHistory(uid: 'u2'));
         await tester.pumpAndSettle();
 
         await tapText(tester, label());
@@ -106,7 +106,7 @@ void main() {
 
     testWidgets('cannot be dismissed by tapping outside', (final tester) async {
       await pumpApp(tester);
-      cubit.push(cubit.state.copyWith(pendingRetainedHistory: const RetainedHistoryRequest(uid: 'u2')));
+      cubit.ask(const AuthPrompt.retainedHistory(uid: 'u2'));
       await tester.pumpAndSettle();
 
       await tester.tapAt(const Offset(5, 5));
@@ -117,9 +117,47 @@ void main() {
     });
   });
 
+  group('replacing local history with cloud data', () {
+    for (final (label, call) in [
+      (() => S.current.accountCloudReplaceContinue, 'confirmReplace'),
+      (() => S.current.accountCloudReplaceCancel, 'cancelReplace'),
+    ]) {
+      testWidgets('$call on any screen', (final tester) async {
+        await pumpApp(tester);
+        cubit.ask(const AuthPrompt.cloudReplace(uid: 'u2'));
+        await tester.pumpAndSettle();
+
+        await tapText(tester, label());
+
+        expect(cubit.calls, [call]);
+      });
+    }
+  });
+
+  testWidgets('a more urgent question takes over, then the earlier one returns', (final tester) async {
+    await pumpApp(tester);
+    cubit.ask(const AuthPrompt.accountDeleted(uid: 'u1'));
+    await tester.pumpAndSettle();
+
+    cubit
+      ..afterAnswer = const AuthPrompt.accountDeleted(uid: 'u1')
+      ..ask(const AuthPrompt.retainedHistory(uid: 'u2'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text(S.current.accountRetainedHistoryTitle), findsOneWidget);
+    expect(find.text(S.current.accountDeletedTitle), findsNothing);
+    expect(cubit.calls, isEmpty, reason: 'the replaced question is not answered or postponed');
+
+    await tapText(tester, S.current.accountRetainedHistoryUpload);
+
+    expect(cubit.calls, ['upload']);
+    expect(find.text(S.current.accountDeletedTitle), findsOneWidget);
+  });
+
   testWidgets('an ended session offers to sign in again without claiming a deletion', (final tester) async {
     await pumpApp(tester);
-    cubit.push(cubit.state.copyWith(endedSessionUid: 'u1'));
+    cubit.ask(const AuthPrompt.sessionEnded(uid: 'u1'));
     await tester.pumpAndSettle();
 
     expect(find.text(S.current.accountSessionEndedMessage), findsOneWidget);
@@ -135,49 +173,45 @@ class _Cubit extends Cubit<AuthState> implements AuthCubit {
 
   final calls = <String>[];
 
+  /// What the real cubit would show next, e.g. a question that a more urgent one replaced.
+  AuthPrompt? afterAnswer;
+
   void push(final AuthState next) => emit(next);
 
-  @override
-  Future<void> keepDeletedAccountHistory() async {
-    calls.add('keep');
-    emit(state.copyWith(deletedAccountUid: null));
+  void ask(final AuthPrompt? prompt) => emit(state.copyWith(prompt: prompt));
+
+  void _answered(final String call) {
+    calls.add(call);
+    emit(state.copyWith(prompt: afterAnswer));
+    afterAnswer = null;
   }
 
   @override
-  Future<void> deleteDeletedAccountHistory() async {
-    calls.add('delete');
-    emit(state.copyWith(deletedAccountUid: null));
-  }
+  Future<void> keepDeletedAccountHistory() async => _answered('keep');
 
   @override
-  void postponeDeletedAccountDecision() {
-    calls.add('postpone');
-    emit(state.copyWith(deletedAccountUid: null));
-  }
+  Future<void> deleteDeletedAccountHistory() async => _answered('delete');
 
   @override
-  void dismissEndedSession() {
-    calls.add('dismissEnded');
-    emit(state.copyWith(endedSessionUid: null));
-  }
+  void postponeDeletedAccountDecision() => _answered('postpone');
 
   @override
-  Future<void> uploadRetainedHistory() async {
-    calls.add('upload');
-    emit(state.copyWith(pendingRetainedHistory: null));
-  }
+  void dismissEndedSession() => _answered('dismissEnded');
 
   @override
-  Future<void> discardRetainedHistory() async {
-    calls.add('discard');
-    emit(state.copyWith(pendingRetainedHistory: null));
-  }
+  Future<void> uploadRetainedHistory() async => _answered('upload');
 
   @override
-  Future<void> cancelRetainedHistory() async {
-    calls.add('cancel');
-    emit(state.copyWith(pendingRetainedHistory: null));
-  }
+  Future<void> discardRetainedHistory() async => _answered('discard');
+
+  @override
+  Future<void> cancelRetainedHistory() async => _answered('cancel');
+
+  @override
+  Future<void> confirmCloudReplace() async => _answered('confirmReplace');
+
+  @override
+  Future<void> cancelCloudReplace() async => _answered('cancelReplace');
 
   @override
   dynamic noSuchMethod(final Invocation invocation) => super.noSuchMethod(invocation);
