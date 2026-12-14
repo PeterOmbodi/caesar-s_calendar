@@ -235,8 +235,7 @@ class _SignedIn extends StatelessWidget {
     final realName = AccountDisplay.bestDisplayName(user);
     final displayName = AccountDisplay.nameOrNickname(user);
     final provider = _providerLabel(user);
-    git add lib/presentation/auth/bloc/auth_cubit.dart lib/presentation/pages/settings/widgets/account_section.dart test/presentation/auth/bloc/auth_cubit_test.dart && \
-    git commit -m "fix(account): keep the profile locked until deletion finishes"    final busy = auth.isLoading;
+    final busy = auth.isLoading;
     void open(final Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
