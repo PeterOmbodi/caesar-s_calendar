@@ -117,13 +117,15 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> cancelCloudReplace() => _answerCloudReplace((_) => _cancelSignIn());
 
   Future<void> uploadRetainedHistory() => _answerRetainedHistory((final uid) async {
-    await _history.uploadKeptTo(uid);
-    await _syncRunner.runExclusiveSync();
+    if (await _history.uploadKeptTo(uid, stillSignedIn: () => _isSignedIn(uid))) {
+      await _syncRunner.runExclusiveSync();
+    }
   });
 
   Future<void> discardRetainedHistory() => _answerRetainedHistory((final uid) async {
-    await _history.discardKept();
-    await _completeSignedInUserTransition(uid);
+    if (await _history.discardKept(stillSignedIn: () => _isSignedIn(uid))) {
+      await _completeSignedInUserTransition(uid);
+    }
   });
 
   Future<void> cancelRetainedHistory() => _answerRetainedHistory((_) => _cancelSignIn());

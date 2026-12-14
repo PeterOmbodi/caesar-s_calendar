@@ -926,6 +926,41 @@ void main() {
       await authCubit.close();
     });
 
+    Future<AuthCubit> askedAboutKeptHistory() async {
+      store.values[_retained] = 'u0';
+      auth.signInUid = 'u2';
+      final authCubit = await launched();
+      await authCubit.signInWithGoogle();
+      expect(authCubit.state.retainedFor, 'u2');
+      return authCubit;
+    }
+
+    test('a switch while uploading the kept history leaves it kept and binds the new account', () async {
+      final authCubit = await askedAboutKeptHistory();
+      history.onMarkForUpload = () => otherTabSignsIn('u3');
+
+      await authCubit.uploadRetainedHistory();
+
+      expect(store.values[_bound], 'u3');
+      expect(store.values[_retained], 'u0');
+      expect(runner.exclusiveSyncs, 0);
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
+    test('a switch while deleting the kept history leaves the question to the new account', () async {
+      final authCubit = await askedAboutKeptHistory();
+      history.onClear = () => otherTabSignsIn('u3');
+
+      await authCubit.discardRetainedHistory();
+
+      expect(store.values[_retained], 'u0');
+      expect(store.values[_bound], 'u3');
+      expect(runner.exclusiveSyncs, 0);
+      expect(authCubit.state.isLoading, isFalse);
+      await authCubit.close();
+    });
+
     test('a failure for the account still signing in signs it out, as before', () async {
       sync.hasCloudDataError = StateError('offline');
       final authCubit = await launched();
@@ -1129,8 +1164,11 @@ class _History implements PuzzleHistoryRepository {
     clearCount++;
   }
 
+  void Function()? onMarkForUpload;
+
   @override
   Future<void> markAllLocalDataForUpload() async {
+    onMarkForUpload?.call();
     uploadMarks++;
   }
 

@@ -68,17 +68,25 @@ class LocalHistoryCoordinator {
     return true;
   }
 
-  Future<void> uploadKeptTo(final String uid) async {
+  /// False, with the history still kept, when [uid] was signed out meanwhile, e.g. by a sign-in in another tab.
+  /// The rows stay queued for upload, which is harmless: sync stays off until the history is bound again.
+  Future<bool> uploadKeptTo(final String uid, {required final bool Function() stillSignedIn}) async {
     await _history.markAllLocalDataForUpload();
     await _sync.clearAllSyncCheckpoints();
+    if (!stillSignedIn()) return false;
     // Bound before released: until released, sync stays off and the question returns after a crash.
     await _profile.bind(uid);
     await _release();
+    return true;
   }
 
-  Future<void> discardKept() async {
+  /// False, with the history still kept, when the player signed out meanwhile: another tab may still upload it.
+  Future<bool> discardKept({required final bool Function() stillSignedIn}) async {
+    if (!stillSignedIn()) return false;
     await _clear();
+    if (!stillSignedIn()) return false;
     await _release();
+    return true;
   }
 
   /// Applying twice is harmless, so another tab or launch may finish what a closed one started.
