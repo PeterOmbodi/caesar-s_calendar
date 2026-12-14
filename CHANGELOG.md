@@ -1,3 +1,10 @@
+## 1.14.11+59
+- deleting the account keeps the game history on this device unless you check the option to delete it too
+- when the account is deleted on another device, sync stops and you choose whether to keep the history here
+- game history kept from a deleted account is uploaded to another account only if you agree when signing in
+- other devices can no longer upload data again under a deleted account
+- on the web, an account created with Apple explains that it can be deleted in the iOS app
+
 ## 1.14.10+58
 - tablets: controls stay in the same place across modes and orientations
 - tablets in landscape: race result in place of the tray
