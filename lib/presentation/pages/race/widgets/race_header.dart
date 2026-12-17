@@ -40,10 +40,9 @@ class RaceHeader extends StatelessWidget {
   @override
   Widget build(final BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
+    child: LayoutBuilder(
+      builder: (final context, final constraints) {
+        final leave = SizedBox(
           width: _sideWidth,
           child: Align(
             alignment: AlignmentDirectional.centerStart,
@@ -53,33 +52,43 @@ class RaceHeader extends StatelessWidget {
               child: Icon(Icons.close, size: 22, color: GameColors.of(context).icon),
             ),
           ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: PuzzleHeaderTexts(
-              title: isStarted ? intl.DateFormat.MMMMd().format(date) : S.current.raceTitle,
-              subtitle: [
-                if (firstFinisher case final name?)
-                  TextSpan(
-                    text: S.current.raceFirstFinish(name),
-                    style: TextStyle(fontWeight: FontWeight.w600, color: GameColors.of(context).bad),
-                  )
-                else
-                  TextSpan(text: S.current.raceNoHints),
-              ],
-              goal: isStarted ? PuzzleHeader.goalSpans(context, date) : [TextSpan(text: S.current.raceLightsHint)],
-            ),
-          ),
-        ),
-        SizedBox(
+        );
+        final clock = SizedBox(
           width: _sideWidth,
           height: GlassCircleButton.defaultSize,
           child: isStarted
               ? _RaceClock(startAtMs: startAtMs, stoppedAtMs: stoppedAtMs, graceEndsAtMs: graceEndsAtMs, now: now)
               : null,
-        ),
-      ],
+        );
+        final texts = PuzzleHeaderTexts(
+          title: isStarted ? intl.DateFormat.MMMMd().format(date) : S.current.raceTitle,
+          subtitle: [
+            if (firstFinisher case final name?)
+              TextSpan(
+                text: S.current.raceFirstFinish(name),
+                style: TextStyle(fontWeight: FontWeight.w600, color: GameColors.of(context).bad),
+              )
+            else
+              TextSpan(text: S.current.raceNoHints),
+          ],
+          goal: isStarted ? PuzzleHeader.goalSpans(context, date) : [TextSpan(text: S.current.raceLightsHint)],
+        );
+        // Beside a board the controls can leave less than a month name for the date.
+        final compact = constraints.maxWidth < 2 * _sideWidth + 160;
+        final controls = Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            leave,
+            if (!compact)
+              Expanded(
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: texts),
+              ),
+            clock,
+          ],
+        );
+        return compact ? Column(mainAxisSize: MainAxisSize.min, children: [controls, texts]) : controls;
+      },
     ),
   );
 }

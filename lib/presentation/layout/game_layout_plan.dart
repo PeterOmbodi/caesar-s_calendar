@@ -76,6 +76,11 @@ class GameLayoutPlan {
   // In narrower windows the board would shrink too much to make room for the standings card.
   static const double minStandingsCardWidth = 700;
 
+  // The bloc can still report the wider tray for one frame after folding.
+  // Reserve the right half until the new board geometry arrives.
+  static double headerLeft(final Rect tray, final double contentWidth) =>
+      tray.right > contentWidth ? contentWidth / 2 : math.max(0, tray.left - GlassChrome.edgeMargin);
+
   final bool isHeaderBesideBoard;
 
   final bool isLandscape;

@@ -328,6 +328,7 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
                             solverLevel: widget.solverLevel,
                           ),
                         _HeaderSlot(
+                          width: constraints.maxWidth,
                           plan: plan,
                           onHeight: (final height) {
                             if (mounted && height != _headerHeight) {
@@ -362,20 +363,21 @@ class _RaceGameScreenState extends State<RaceGameScreen> {
 }
 
 class _HeaderSlot extends StatelessWidget {
-  const _HeaderSlot({required this.plan, required this.onHeight, required this.child});
+  const _HeaderSlot({required this.width, required this.plan, required this.onHeight, required this.child});
 
+  final double width;
   final GameLayoutPlan plan;
   final ValueChanged<double> onHeight;
   final Widget child;
 
   @override
-  Widget build(final BuildContext context) => BlocSelector<PuzzleBloc, PuzzleState, double>(
-    selector: (final state) => state.boardConfig.getBounds.left,
-    builder: (final context, final trayLeft) {
+  Widget build(final BuildContext context) => BlocSelector<PuzzleBloc, PuzzleState, Rect>(
+    selector: (final state) => state.boardConfig.getBounds,
+    builder: (final context, final tray) {
       final beside = plan.isHeaderBesideBoard;
       final reserved = plan.reserved;
       return Positioned(
-        left: beside ? trayLeft - 16 : 0,
+        left: beside ? GameLayoutPlan.headerLeft(tray, width - reserved.right) : 0,
         top: 0,
         right: beside ? reserved.right : 0,
         child: MeasureSize(onChange: (final size) => onHeight(size.height), child: child),

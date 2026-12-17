@@ -158,8 +158,8 @@ class GlassChrome extends GameChrome {
                 // A short set stays together in the middle.
                 child: Row(
                   mainAxisAlignment: slots.length >= 4 ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
-                  spacing: 8,
-                  children: slots,
+                  spacing: slots.length >= 4 ? 0 : 8,
+                  children: [for (final slot in slots) Flexible(child: slot)],
                 ),
               ),
             ),

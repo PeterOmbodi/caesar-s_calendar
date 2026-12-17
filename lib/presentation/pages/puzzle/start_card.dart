@@ -142,14 +142,15 @@ class _StartCardState extends State<_StartCard> with WidgetsBindingObserver {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 4, 16, 16),
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           AppButton(
                             label: S.current.howToPlayTitle,
                             onPressed: () => showHowToPlaySheet(context),
                             variant: AppButtonVariant.text,
                           ),
-                          const Spacer(),
                           AppButton(
                             label: S.current.startPlay,
                             onPressed: () => Navigator.of(context).pop(_level),
