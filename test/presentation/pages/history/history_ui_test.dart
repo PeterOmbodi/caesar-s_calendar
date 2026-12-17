@@ -270,6 +270,27 @@ void main() {
     expect(result, isNull);
   });
 
+  testWidgets('short portrait history shows all seven rows above the session tabs', (final tester) async {
+    await tester.binding.setSurfaceSize(const Size(382, 588));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final cubit = _Cubit();
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      app(
+        BlocProvider<HistoryCubit>.value(
+          value: cubit,
+          child: _HistoryTestHarness(cubit: cubit),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final calendar = tester.getRect(find.byType(DateSelector));
+    final sessions = tester.getRect(find.text(S.current.historyTabSessions));
+    expect(calendar.bottom, lessThanOrEqualTo(sessions.top));
+    expect(sessions.bottom, lessThan(350));
+  });
+
   testWidgets('phone landscape puts the overview beside sessions and statistics', (final tester) async {
     await tester.binding.setSurfaceSize(const Size(844, 390));
     addTearDown(() => tester.binding.setSurfaceSize(null));

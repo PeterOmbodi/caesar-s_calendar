@@ -472,38 +472,45 @@ class _ResultRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    player.nickname,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: isMe ? FontWeight.w600 : FontWeight.w400,
-                      color: colors.text,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (result.isNotEmpty)
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
                       Text(
-                        result,
+                        player.nickname,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: time == null ? FontWeight.w400 : FontWeight.w600,
-                          color: time == null ? colors.textSecondary : colors.text,
-                          fontFeatures: figures,
+                          fontWeight: isMe ? FontWeight.w600 : FontWeight.w400,
+                          color: colors.text,
                         ),
                       ),
-                    if (gapText != null)
-                      Text(
-                        gapText,
-                        style: TextStyle(fontSize: 13, color: colors.textSecondary, fontFeatures: figures),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (result.isNotEmpty)
+                            Text(
+                              result,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: time == null ? FontWeight.w400 : FontWeight.w600,
+                                color: time == null ? colors.textSecondary : colors.text,
+                                fontFeatures: figures,
+                              ),
+                            ),
+                          if (gapText != null)
+                            Text(
+                              gapText,
+                              style: TextStyle(fontSize: 13, color: colors.textSecondary, fontFeatures: figures),
+                            ),
+                          if (graceEndsAt != null) RaceGraceCountdown(endsAtMs: graceEndsAt, now: now),
+                        ],
                       ),
-                    if (graceEndsAt != null) RaceGraceCountdown(endsAtMs: graceEndsAt, now: now),
-                  ],
+                    ],
+                  ),
                 ),
                 // The same width with or without the arrow keeps the times aligned.
                 SizedBox(

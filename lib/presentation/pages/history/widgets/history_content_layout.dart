@@ -84,7 +84,8 @@ class HistoryContentLayout extends StatelessWidget {
             children: [
               ConstrainedBox(
                 key: wide ? const ValueKey('history-tablet-overview') : null,
-                constraints: BoxConstraints(maxHeight: constraints.maxHeight * .38),
+                // Keep the selected week visible on short screens while leaving half for sessions.
+                constraints: BoxConstraints(maxHeight: constraints.maxHeight * .5),
                 child: SingleChildScrollView(child: overview()),
               ),
               Expanded(

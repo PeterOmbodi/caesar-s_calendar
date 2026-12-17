@@ -1,4 +1,5 @@
 import 'package:caesar_puzzle/core/models/place_zone.dart';
+import 'package:caesar_puzzle/presentation/layout/game_layout_plan.dart';
 import 'package:caesar_puzzle/presentation/layout/screen_spec.dart';
 import 'package:caesar_puzzle/presentation/services/layout_service.dart';
 import 'package:caesar_puzzle/presentation/utils/puzzle_entity_extension.dart';
@@ -18,6 +19,13 @@ void main() {
       fillAvailableTray: spec.isLandscape ? spec.window == WindowClass.compact : spec.window != WindowClass.compact,
     );
   }
+
+  test('folding to a narrower landscape view leaves room for the header before the tray updates', () {
+    final previous = layoutFor(const Size(867, 525)).boardConfig.getBounds;
+    final current = layoutFor(const Size(512, 432)).boardConfig.getBounds;
+    expect(512 - GameLayoutPlan.headerLeft(previous, 512), greaterThanOrEqualTo(220));
+    expect(GameLayoutPlan.headerLeft(current, 512), current.left - 16);
+  });
 
   group('cell size cap per window class', () {
     test('compact phone portrait is not affected by the cap', () {
