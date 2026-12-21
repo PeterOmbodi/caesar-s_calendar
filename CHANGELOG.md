@@ -1,3 +1,9 @@
+## 1.14.12+60
+- all five game controls fit on the outer screen of iPhone Duo, including More
+- the puzzle date stays visible when folding iPhone Duo in landscape
+- race headers and results fit narrow screens
+- the History calendar shows the last weeks of the month on compact screens
+
 ## 1.14.11+59
 - deleting the account keeps the game history on this device unless you check the option to delete it too
 - when the account is deleted on another device, sync stops and you choose whether to keep the history here

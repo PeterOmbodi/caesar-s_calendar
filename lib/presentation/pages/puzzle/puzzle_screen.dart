@@ -190,9 +190,13 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
               ],
               child: LayoutBuilder(
                 builder: (final context, final constraints) {
+                  final gameSize = Size(
+                    constraints.maxWidth - gameplayInsets.left - gameplayInsets.right,
+                    constraints.maxHeight,
+                  );
                   final plan = GameLayoutPlan.of(
                     context,
-                    Size(constraints.maxWidth - gameplayInsets.left - gameplayInsets.right, constraints.maxHeight),
+                    gameSize,
                     headerHeight: _headerHeight,
                   );
                   return Stack(
@@ -206,9 +210,9 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                         bottom: 0,
                         child: PuzzleView(key: _boardKey, plan: plan),
                       ),
-                      BlocSelector<PuzzleBloc, PuzzleState, double>(
-                        selector: (final state) => state.boardConfig.getBounds.left,
-                        builder: (final context, final trayLeft) {
+                      BlocSelector<PuzzleBloc, PuzzleState, Rect>(
+                        selector: (final state) => state.boardConfig.getBounds,
+                        builder: (final context, final tray) {
                           final spec = ScreenSpec.of(context);
                           final beside = plan.isHeaderBesideBoard;
                           final reserved = plan.reserved;
@@ -218,7 +222,14 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                                 ? Duration.zero
                                 : const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
-                            left: gameplayInsets.left + (beside ? trayLeft - 16 : 0),
+                            left:
+                                gameplayInsets.left +
+                                (beside
+                                    ? GameLayoutPlan.headerLeft(
+                                        tray,
+                                        gameSize.width - reserved.right,
+                                      )
+                                    : 0),
                             top: 0,
                             right: gameplayInsets.right + (beside ? reserved.right : 0),
                             child: MeasureSize(
